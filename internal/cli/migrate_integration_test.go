@@ -465,3 +465,42 @@ func TestMigrateTimestampsEnqueuedWorkflowsAtStatementTimeIntegration(t *testing
 		t.Errorf("%d of 2 enqueued workflows have their inputs recorded", n)
 	}
 }
+
+// TestMigrateEnqueuesWorkflowsOnDurableObjectsIntegration checks migration 141:
+// enqueue_workflow takes object_name and object_id, records them on the
+// workflow, and refuses one without the other. The old signature is dropped,
+// so a call naming only the leading parameters still resolves to one function.
+func TestMigrateEnqueuesWorkflowsOnDurableObjectsIntegration(t *testing.T) {
+	t.Parallel()
+	e := startEngine(t)
+	conn := connect(t, e.url(e.migratedDatabase(t)))
+	ctx := context.Background()
+
+	// Positional, because CockroachDB does not parse named-argument notation.
+	// object_name and object_id are the last two of nineteen parameters.
+	const enqueue = `SELECT "dbos".enqueue_workflow(
+		'wf', 'unserved_queue', ARRAY[]::JSON[], '{}'::JSON, NULL, NULL, $1::TEXT,
+		NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, $2::TEXT, $3::TEXT)`
+
+	exec(t, conn, enqueue, "on-object", "Counter", "c-1")
+	var objectName, objectID string
+	if err := conn.QueryRow(ctx, `SELECT object_name, object_id FROM "dbos".workflow_status
+		WHERE workflow_uuid = 'on-object'`).Scan(&objectName, &objectID); err != nil {
+		t.Fatalf("read the enqueued workflow: %v", err)
+	}
+	if objectName != "Counter" || objectID != "c-1" {
+		t.Errorf("workflow recorded object %s/%s, want Counter/c-1", objectName, objectID)
+	}
+
+	if _, err := conn.Exec(ctx, enqueue, "half-object", "Counter", nil); err == nil {
+		t.Error("enqueue_workflow accepted an object_name without an object_id")
+	}
+
+	// The seven-argument form the SDKs' SQL clients use must stay unambiguous.
+	exec(t, conn, `SELECT "dbos".enqueue_workflow(
+		'wf', 'unserved_queue', ARRAY[]::JSON[], '{}'::JSON, NULL, NULL, $1::TEXT)`, "plain")
+	if n := scalar[int64](t, conn, `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname = 'dbos' AND p.proname = 'enqueue_workflow'`); n != 1 {
+		t.Errorf("%d enqueue_workflow overloads exist, want 1", n)
+	}
+}

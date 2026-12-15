@@ -289,6 +289,27 @@ var migration135SQL string
 //go:embed sql/136_add_workflow_status_result_waiter_ids.sql
 var migration136SQL string
 
+//go:embed sql/137_add_workflow_status_object.sql
+var migration137SQL string
+
+//go:embed sql/138_create_durable_object_state.sql
+var migration138SQL string
+
+//go:embed sql/139_add_workflow_schedules_object.sql
+var migration139SQL string
+
+//go:embed sql/140_create_object_index.sql
+var migration140SQL string
+
+//go:embed sql/141_update_enqueue_workflow.sql
+var migration141SQL string
+
+//go:embed sql/141_set_enqueue_workflow_search_path.sql
+var migration141SearchPathSQL string
+
+//go:embed sql/142_create_object_id_index.sql
+var migration142SQL string
+
 type MigrationFile struct {
 	Version int64
 	SQL     string
@@ -448,6 +469,14 @@ func BuildMigrations(schema string, isCockroach, listenNotify bool) []MigrationF
 	}
 	migration132SQLProcessed = migration132SQLProcessed + "\n" + fmt.Sprintf(migration132ClockDefaultsSQL, sanitizedSchema)
 
+	// Migration 141 adds object_name and object_id to enqueue_workflow. A new
+	// signature, so the old function is dropped rather than replaced, and as in
+	// migration 132 the search_path hardening is Postgres-only.
+	migration141SQLProcessed := fmt.Sprintf(migration141SQL, sanitizedSchema)
+	if !isCockroach {
+		migration141SQLProcessed = migration141SQLProcessed + "\n" + fmt.Sprintf(migration141SearchPathSQL, sanitizedSchema)
+	}
+
 	return []MigrationFile{
 		{Version: 1, SQL: migration1SQLProcessed},
 		{Version: 2, SQL: fmt.Sprintf(migration2SQL, sanitizedSchema)},
@@ -535,6 +564,12 @@ func BuildMigrations(schema string, isCockroach, listenNotify bool) []MigrationF
 		{Version: 134, SQL: fmt.Sprintf(migration134SQL, sanitizedSchema)},
 		{Version: 135, SQL: fmt.Sprintf(migration135SQL, c, sanitizedSchema), Online: !isCockroach},
 		{Version: 136, SQL: fmt.Sprintf(migration136SQL, sanitizedSchema)},
+		{Version: 137, SQL: fmt.Sprintf(migration137SQL, sanitizedSchema)},
+		{Version: 138, SQL: fmt.Sprintf(migration138SQL, sanitizedSchema)},
+		{Version: 139, SQL: fmt.Sprintf(migration139SQL, sanitizedSchema)},
+		{Version: 140, SQL: fmt.Sprintf(migration140SQL, c, sanitizedSchema), Online: !isCockroach},
+		{Version: 141, SQL: migration141SQLProcessed},
+		{Version: 142, SQL: fmt.Sprintf(migration142SQL, c, sanitizedSchema), Online: !isCockroach},
 	}
 }
 

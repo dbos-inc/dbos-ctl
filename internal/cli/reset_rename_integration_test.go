@@ -65,6 +65,11 @@ func seedOwnedRows(t *testing.T, conn *pgx.Conn, suffix, application string) {
 		"s-"+suffix, "schedule-"+suffix, owner)
 	exec(t, conn, `INSERT INTO dbos.application_versions (version_id, version_name, application_name) VALUES ($1, $2, $3)`,
 		"v-"+suffix, "version-"+suffix, owner)
+	// Object state is never unclaimed: application_name is NOT NULL there.
+	if application != "" {
+		exec(t, conn, `INSERT INTO dbos.durable_object_state (application_name, object_name, object_id, key, value)
+		               VALUES ($1, 'Counter', $2, 'count', '1')`, application, "obj-"+suffix)
+	}
 }
 
 func exec(t *testing.T, conn *pgx.Conn, query string, args ...any) {
@@ -94,7 +99,7 @@ func TestResetEmptiesWithoutUnmigratingIntegration(t *testing.T) {
 
 	runResetOrFail(t, "--db-url", dbURL)
 
-	for _, table := range []string{"workflow_status", "operation_outputs", "queues", "workflow_schedules", "application_versions"} {
+	for _, table := range []string{"workflow_status", "operation_outputs", "queues", "workflow_schedules", "application_versions", "durable_object_state"} {
 		if n := countRows(t, conn, table); n != 0 {
 			t.Errorf("%s still holds %d row(s) after reset", table, n)
 		}
@@ -379,6 +384,14 @@ func TestResetScopedToApplicationIntegration(t *testing.T) {
 			t.Errorf("an unclaimed %s row was taken by a scoped reset: %d row(s), want 1", table, n)
 		}
 	}
+	// Object state has no foreign key either, so only its own application_name
+	// scopes it.
+	if n := scalar[int64](t, conn, `SELECT count(*) FROM dbos.durable_object_state WHERE application_name = 'billing'`); n != 0 {
+		t.Errorf("billing still has %d object state row(s)", n)
+	}
+	if n := scalar[int64](t, conn, `SELECT count(*) FROM dbos.durable_object_state WHERE application_name = 'orders'`); n != 1 {
+		t.Errorf("orders lost object state to billing's reset: %d row(s), want 1", n)
+	}
 	if n := scalar[int64](t, conn, `SELECT count(*) FROM dbos.workflow_status WHERE application_name = 'orders'`); n != 1 {
 		t.Errorf("orders lost workflows to billing's reset: %d row(s), want 1", n)
 	}
@@ -409,7 +422,7 @@ func TestResetDropDatabaseIntegration(t *testing.T) {
 	}
 }
 
-// TestRenameMovesEveryOwnedKindIntegration checks the five row kinds the counts
+// TestRenameMovesEveryOwnedKindIntegration checks the six row kinds the counts
 // report, and that a rename leaves nothing behind under the old name.
 func TestRenameMovesEveryOwnedKindIntegration(t *testing.T) {
 	t.Parallel()
@@ -442,7 +455,7 @@ func TestRenameMovesEveryOwnedKindIntegration(t *testing.T) {
 	if n := scalar[int64](t, conn, `SELECT count(*) FROM dbos.operation_outputs WHERE application_name = 'new-app'`); n != 5 {
 		t.Errorf("new-app owns %d step(s), want 5", n)
 	}
-	for _, table := range []string{"queues", "workflow_schedules", "application_versions"} {
+	for _, table := range []string{"queues", "workflow_schedules", "application_versions", "durable_object_state"} {
 		n := scalar[int64](t, conn, fmt.Sprintf(`SELECT count(*) FROM dbos.%s WHERE application_name = 'new-app'`, table))
 		if n != 1 {
 			t.Errorf("new-app owns %d row(s) in %s, want 1", n, table)
@@ -452,7 +465,7 @@ func TestRenameMovesEveryOwnedKindIntegration(t *testing.T) {
 	if n := scalar[int64](t, conn, `SELECT count(*) FROM dbos.workflow_status WHERE application_name = 'other-app'`); n != 1 {
 		t.Errorf("another application's workflows were re-owned: %d row(s), want 1", n)
 	}
-	for _, want := range []string{`"workflows": 5`, `"steps": 5`, `"queues": 1`, `"schedules": 1`, `"versions": 1`} {
+	for _, want := range []string{`"workflows": 5`, `"steps": 5`, `"queues": 1`, `"schedules": 1`, `"versions": 1`, `"object_state": 1`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("reported counts are missing %s:\n%s", want, out)
 		}

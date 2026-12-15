@@ -24,8 +24,8 @@ var renameApplicationCmd = &cobra.Command{
 	Short:   "Re-own a system database's rows after an application is renamed",
 	Long: `Re-own a system database's rows after an application is renamed.
 
-An application owns the workflows, steps, queues, schedules, and versions it
-creates, keyed by its configured name. Renaming the application leaves those
+An application owns the workflows, steps, queues, schedules, versions, and
+durable object state it creates, keyed by its configured name. Renaming the application leaves those
 rows behind under the old name, where it will not find them. This moves them.
 
 Stop the application being renamed before running this. Nothing here locks it
@@ -224,6 +224,7 @@ func renameCountFields() []output.Field[migrations.ApplicationRowCounts] {
 		{Label: "queues", Value: func(c migrations.ApplicationRowCounts) string { return strconv.FormatInt(c.Queues, 10) }},
 		{Label: "schedules", Value: func(c migrations.ApplicationRowCounts) string { return strconv.FormatInt(c.Schedules, 10) }},
 		{Label: "versions", Value: func(c migrations.ApplicationRowCounts) string { return strconv.FormatInt(c.Versions, 10) }},
+		{Label: "object_state", Value: func(c migrations.ApplicationRowCounts) string { return strconv.FormatInt(c.ObjectState, 10) }},
 	}
 }
 
