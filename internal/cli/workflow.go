@@ -96,6 +96,8 @@ func init() {
 	lf.StringSliceP("name", "n", nil, "filter by workflow name (repeatable)")
 	lf.StringSlice("app-version", nil, "filter by application version (repeatable)")
 	lf.StringSlice("queue", nil, "filter by queue name (repeatable)")
+	lf.StringSlice("object-name", nil, "filter by durable object type (repeatable)")
+	lf.StringSlice("object-id", nil, "filter by durable object ID (repeatable)")
 	lf.String("since", "", "window start (RFC3339 or a duration like 1h)")
 	lf.String("until", "", "window end (RFC3339 or a duration like 1h)")
 	lf.Bool("desc", false, "sort newest first")
@@ -109,6 +111,7 @@ func init() {
 	workflowCancelCmd.Flags().Bool("children", false, "also cancel child workflows")
 	workflowDeleteCmd.Flags().Bool("children", false, "also delete child workflows")
 	workflowResumeCmd.Flags().String("queue", "", "resume onto this queue")
+	workflowResumeCmd.Flags().String("queue-partition-key", "", "partition to resume under, for a partitioned queue (default: each workflow's own)")
 
 	// fork is single-workflow and returns the new workflow ID (scalar output).
 	addRequestFlags(workflowForkCmd, "profile", "url", "org", "app", "output")
@@ -158,6 +161,8 @@ func workflowSearchBody(cmd *cobra.Command) (api.SearchWorkflowsJSONRequestBody,
 	searchSlice(cmd, "name", &b.WorkflowName)
 	searchSlice(cmd, "app-version", &b.AppVersion)
 	searchSlice(cmd, "queue", &b.QueueName)
+	searchSlice(cmd, "object-name", &b.ObjectName)
+	searchSlice(cmd, "object-id", &b.ObjectId)
 	if cmd.Flags().Changed("limit") {
 		v, _ := cmd.Flags().GetInt64("limit")
 		b.Limit = &v
@@ -280,9 +285,10 @@ func runWorkflowResume(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	queue := optString(cmd, "queue")
+	partition := optString(cmd, "queue-partition-key")
 	if len(ids) == 1 {
 		resp, err := c.ResumeWorkflowWithResponse(cmd.Context(), org, app, ids[0],
-			api.ResumeWorkflowJSONRequestBody{QueueName: queue})
+			api.ResumeWorkflowJSONRequestBody{QueueName: queue, QueuePartitionKey: partition})
 		if err != nil {
 			return err
 		}
@@ -291,7 +297,7 @@ func runWorkflowResume(cmd *cobra.Command, args []string) error {
 		}
 	} else {
 		resp, err := c.BulkResumeWorkflowsWithResponse(cmd.Context(), org, app,
-			api.BulkResumeWorkflowsJSONRequestBody{WorkflowIds: ids, QueueName: queue})
+			api.BulkResumeWorkflowsJSONRequestBody{WorkflowIds: ids, QueueName: queue, QueuePartitionKey: partition})
 		if err != nil {
 			return err
 		}
@@ -517,6 +523,8 @@ func workflowDetailFields() []output.Field[api.Workflow] {
 		{Label: "executorId", Value: str(func(w api.Workflow) *string { return w.ExecutorId })},
 		{Label: "queueName", Value: str(func(w api.Workflow) *string { return w.QueueName })},
 		{Label: "scheduleName", Value: str(func(w api.Workflow) *string { return w.ScheduleName })},
+		{Label: "objectName", Value: str(func(w api.Workflow) *string { return w.ObjectName })},
+		{Label: "objectId", Value: str(func(w api.Workflow) *string { return w.ObjectId })},
 		{Label: "priority", Value: func(w api.Workflow) string { return strconv.FormatInt(int64(w.Priority), 10) }},
 		{Label: "createdAt", Value: func(w api.Workflow) string { return fmtTime(w.CreatedAt) }},
 		{Label: "updatedAt", Value: func(w api.Workflow) string { return fmtTime(w.UpdatedAt) }},
@@ -528,6 +536,7 @@ func workflowDetailFields() []output.Field[api.Workflow] {
 		{Label: "parentWorkflowId", Value: str(func(w api.Workflow) *string { return w.ParentWorkflowId })},
 		{Label: "forkedFrom", Value: str(func(w api.Workflow) *string { return w.ForkedFrom })},
 		{Label: "deduplicationId", Value: str(func(w api.Workflow) *string { return w.DeduplicationId })},
+		{Label: "attributes", Value: str(func(w api.Workflow) *string { return w.Attributes })},
 		{Label: "input", Value: str(func(w api.Workflow) *string { return w.Input })},
 		{Label: "output", Value: str(func(w api.Workflow) *string { return w.Output })},
 		{Label: "error", Value: str(func(w api.Workflow) *string { return w.Error })},

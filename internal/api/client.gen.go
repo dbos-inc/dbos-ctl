@@ -506,6 +506,49 @@ type ApplicationVersion struct {
 	VersionTimestamp time.Time `json:"versionTimestamp"`
 }
 
+// ArchiveSearchBody defines model for ArchiveSearchBody.
+type ArchiveSearchBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: //schemas/ArchiveSearchBody.json
+	Schema     *string                 `json:"$schema,omitempty"`
+	AppVersion *[]string               `json:"appVersion,omitempty"`
+	Attributes *map[string]interface{} `json:"attributes,omitempty"`
+
+	// CompletedAfter Narrows the archive files read; a listing that times out should set it.
+	CompletedAfter *time.Time `json:"completedAfter,omitempty"`
+
+	// CompletedBefore Narrows the archive files read; a listing that times out should set it.
+	CompletedBefore *time.Time `json:"completedBefore,omitempty"`
+	DequeuedAfter   *time.Time `json:"dequeuedAfter,omitempty"`
+	DequeuedBefore  *time.Time `json:"dequeuedBefore,omitempty"`
+	EndTime         *time.Time `json:"endTime,omitempty"`
+	ExecutorId      *[]string  `json:"executorId,omitempty"`
+	ForkedFrom      *[]string  `json:"forkedFrom,omitempty"`
+	HasParent       *bool      `json:"hasParent,omitempty"`
+
+	// Limit Archived workflows are listed a page at a time, newest completion first.
+	Limit      int64 `json:"limit"`
+	LoadInput  *bool `json:"loadInput,omitempty"`
+	LoadOutput *bool `json:"loadOutput,omitempty"`
+
+	// ObjectId Match workflows run on durable objects with any of these IDs. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	ObjectId *[]string `json:"objectId,omitempty"`
+
+	// ObjectName Match workflows run on durable objects of any of these types. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	ObjectName       *[]string  `json:"objectName,omitempty"`
+	Offset           *int64     `json:"offset,omitempty"`
+	ParentWorkflowId *[]string  `json:"parentWorkflowId,omitempty"`
+	QueueName        *[]string  `json:"queueName,omitempty"`
+	ScheduleName     *[]string  `json:"scheduleName,omitempty"`
+	StartTime        *time.Time `json:"startTime,omitempty"`
+	Status           *[]string  `json:"status,omitempty"`
+	User             *[]string  `json:"user,omitempty"`
+	WasForkedFrom    *bool      `json:"wasForkedFrom,omitempty"`
+	WorkflowIds      *[]string  `json:"workflowIds,omitempty"`
+	WorkflowName     *[]string  `json:"workflowName,omitempty"`
+}
+
 // AuditLogEntry defines model for AuditLogEntry.
 type AuditLogEntry struct {
 	Details   *map[string]interface{} `json:"details"`
@@ -640,9 +683,57 @@ type BulkResumeInputBody struct {
 	Schema    *string `json:"$schema,omitempty"`
 	QueueName *string `json:"queueName,omitempty"`
 
+	// QueuePartitionKey Partition key the resumed workflows run under, for a partitioned queue. Defaults to each workflow's own partition key.
+	QueuePartitionKey *string `json:"queuePartitionKey,omitempty"`
+
 	// ShardKeys One shard key per workflow ID, in the same order. Required when the application's system database is sharded.
 	ShardKeys   *[]string `json:"shardKeys,omitempty"`
 	WorkflowIds []string  `json:"workflowIds"`
+}
+
+// BulkRewindBody defines model for BulkRewindBody.
+type BulkRewindBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: //schemas/BulkRewindBody.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// AppVersion Application version the rewound workflows run under. Defaults to each workflow's own version.
+	AppVersion *string `json:"appVersion,omitempty"`
+
+	// FromLastFailure Rewind each workflow from its own last failed step, or its last step if none failed. Mutually exclusive with fromLastStep, fromStep, and fromStepName.
+	FromLastFailure *bool `json:"fromLastFailure,omitempty"`
+
+	// FromLastStep Rewind each workflow from its own last step. Mutually exclusive with fromLastFailure, fromStep, and fromStepName.
+	FromLastStep *bool `json:"fromLastStep,omitempty"`
+
+	// FromStep Rewind every workflow from this step ID, numbered as the application's SDK numbers steps; 0 means the beginning. Mutually exclusive with fromLastFailure, fromLastStep, and fromStepName.
+	FromStep *int32 `json:"fromStep,omitempty"`
+
+	// FromStepName Rewind every workflow from the last occurrence of this named step. Mutually exclusive with fromLastFailure, fromLastStep, and fromStep.
+	FromStepName *string `json:"fromStepName,omitempty"`
+
+	// QueueName Queue the rewound workflows run on. Defaults to each workflow's own queue.
+	QueueName *string `json:"queueName,omitempty"`
+
+	// QueuePartitionKey Partition key the rewound workflows run under. Defaults to each workflow's own partition key.
+	QueuePartitionKey *string  `json:"queuePartitionKey,omitempty"`
+	WorkflowIds       []string `json:"workflowIds"`
+}
+
+// BulkUpdateWorkflowAttributesBody defines model for BulkUpdateWorkflowAttributesBody.
+type BulkUpdateWorkflowAttributesBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: //schemas/BulkUpdateWorkflowAttributesBody.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Remove Keys to delete from every workflow. A key a workflow doesn't have is ignored.
+	Remove *[]string `json:"remove,omitempty"`
+
+	// Set Keys to set on every workflow, each to any JSON value. A null value is stored as null; only remove deletes a key. A nested value replaces the key's whole value.
+	Set         *map[string]interface{} `json:"set,omitempty"`
+	WorkflowIds []string                `json:"workflowIds"`
 }
 
 // CancelWorkflowInputBody defines model for CancelWorkflowInputBody.
@@ -852,6 +943,9 @@ type Executor struct {
 	Sharded   bool           `json:"sharded"`
 	Status    ExecutorStatus `json:"status"`
 	UpdatedAt time.Time      `json:"updatedAt"`
+
+	// WorkflowArchive Whether the executor serves reads of the application's workflow archive.
+	WorkflowArchive bool `json:"workflowArchive"`
 }
 
 // ExecutorStatus defines model for Executor.Status.
@@ -948,7 +1042,7 @@ type Metric struct {
 	Granularity int32  `json:"granularity"`
 	MetricName  string `json:"metricName"`
 
-	// MetricType Metric type. Known values: workflow_count, step_count (reported by executor SDKs), recovery_count (reported by Conductor). Not an enforced enum; newer SDK versions may report additional values.
+	// MetricType Metric type. Known values: workflow_count, step_count (reported by executor SDKs), recovery_count, conductor_client_requests_count, conductor_client_request_bytes_count (reported by Conductor; the last two count the messages and bytes of client connections, with one metric name per operation and direction). Not an enforced enum; newer SDK versions may report additional values.
 	MetricType string    `json:"metricType"`
 	TimeBucket time.Time `json:"timeBucket"`
 	Value      int64     `json:"value"`
@@ -1004,7 +1098,7 @@ type Organization struct {
 	MaxTeamMembers              int32     `json:"maxTeamMembers"`
 	MaxVms                      int32     `json:"maxVms"`
 
-	// MaxWorkspaces How many workspaces the org may have. Only DBOS-managed Conductor enforces it, and only when creating a workspace.
+	// MaxWorkspaces How many workspaces the org may have, enforced when creating a workspace. On self-hosted Conductor it comes from the Conductor license.
 	MaxWorkspaces    int32                        `json:"maxWorkspaces"`
 	Name             string                       `json:"name"`
 	SubscriptionPlan OrganizationSubscriptionPlan `json:"subscriptionPlan"`
@@ -1121,12 +1215,13 @@ type RegisterUserInputBody struct {
 	// Schema A URL to the JSON Schema for this object.
 	//
 	// Examples: //schemas/RegisterUserInputBody.json
-	Schema     *string `json:"$schema,omitempty"`
-	Company    *string `json:"company,omitempty"`
-	FamilyName *string `json:"familyName,omitempty"`
-	GivenName  *string `json:"givenName,omitempty"`
-	Name       string  `json:"name"`
-	Secret     *string `json:"secret,omitempty"`
+	Schema      *string                `json:"$schema,omitempty"`
+	Attribution *SignupAttributionBody `json:"attribution,omitempty"`
+	Company     *string                `json:"company,omitempty"`
+	FamilyName  *string                `json:"familyName,omitempty"`
+	GivenName   *string                `json:"givenName,omitempty"`
+	Name        string                 `json:"name"`
+	Secret      *string                `json:"secret,omitempty"`
 }
 
 // RegisterUserOutputBody defines model for RegisterUserOutputBody.
@@ -1169,6 +1264,9 @@ type ResumeWorkflowInputBody struct {
 	// Examples: //schemas/ResumeWorkflowInputBody.json
 	Schema    *string `json:"$schema,omitempty"`
 	QueueName *string `json:"queueName,omitempty"`
+
+	// QueuePartitionKey Partition key the resumed workflow runs under, for a partitioned queue. Defaults to the workflow's own partition key.
+	QueuePartitionKey *string `json:"queuePartitionKey,omitempty"`
 
 	// ShardKey The workflow's shard key. Required when the application's system database is sharded.
 	ShardKey *string `json:"shardKey,omitempty"`
@@ -1238,8 +1336,20 @@ type Schedule struct {
 	CronExpression    string     `json:"cronExpression"`
 	CronTimezone      *string    `json:"cronTimezone"`
 	LastFiredAt       *time.Time `json:"lastFiredAt"`
-	ScheduleId        string     `json:"scheduleId"`
-	ScheduleName      string     `json:"scheduleName"`
+
+	// ObjectId The ID of the durable object whose method the schedule runs. Null whenever objectName is.
+	ObjectId *string `json:"objectId"`
+
+	// ObjectName The type of the durable object whose method the schedule runs. Null for a schedule of an ordinary workflow.
+	ObjectName *string `json:"objectName"`
+
+	// QueueName The queue the schedule's runs are enqueued on. Null when it names none, or from DBOS Transact releases that don't report it.
+	QueueName *string `json:"queueName"`
+
+	// QueuePartitionKey The queue partition the schedule's runs are enqueued under. Null when they are not partitioned.
+	QueuePartitionKey *string `json:"queuePartitionKey"`
+	ScheduleId        string  `json:"scheduleId"`
+	ScheduleName      string  `json:"scheduleName"`
 
 	// ShardKey The shard key the schedule's workflows run under. Null on an unsharded system database.
 	ShardKey *string `json:"shardKey"`
@@ -1265,6 +1375,33 @@ type SetOrgLimitsInputBody struct {
 
 	// MaxWorkspaces New maxWorkspaces. Must not be below the current value; omit to leave unchanged.
 	MaxWorkspaces *int32 `json:"maxWorkspaces,omitempty"`
+}
+
+// SignupAttributionBody defines model for SignupAttributionBody.
+type SignupAttributionBody struct {
+	// AdConsent granted, or not_required where the visitor's region needs no consent
+	AdConsent *string `json:"adConsent,omitempty"`
+
+	// FirstSeenAt When the visitor first arrived, RFC 3339
+	FirstSeenAt *string `json:"firstSeenAt,omitempty"`
+
+	// Gbraid Google Ads click ID for iOS app-to-web clicks
+	Gbraid *string `json:"gbraid,omitempty"`
+
+	// Gclid Google Ads click ID
+	Gclid *string `json:"gclid,omitempty"`
+
+	// LandingPage Path of the first page visited, starting with /
+	LandingPage *string `json:"landingPage,omitempty"`
+	UtmCampaign *string `json:"utmCampaign,omitempty"`
+	UtmContent  *string `json:"utmContent,omitempty"`
+	UtmMedium   *string `json:"utmMedium,omitempty"`
+	UtmSource   *string `json:"utmSource,omitempty"`
+	UtmTerm     *string `json:"utmTerm,omitempty"`
+
+	// Wbraid Google Ads click ID for iOS web-to-app clicks
+	Wbraid               *string                `json:"wbraid,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
 // Step defines model for Step.
@@ -1376,6 +1513,23 @@ type UpdateTokenInputBody struct {
 	NewName *string `json:"newName,omitempty"`
 }
 
+// UpdateWorkflowAttributesBody defines model for UpdateWorkflowAttributesBody.
+type UpdateWorkflowAttributesBody struct {
+	// Schema A URL to the JSON Schema for this object.
+	//
+	// Examples: //schemas/UpdateWorkflowAttributesBody.json
+	Schema *string `json:"$schema,omitempty"`
+
+	// Remove Keys to delete. A key the workflow doesn't have is ignored.
+	Remove *[]string `json:"remove,omitempty"`
+
+	// Set Keys to set, each to any JSON value. A null value is stored as null; only remove deletes a key. A nested value replaces the key's whole value.
+	Set *map[string]interface{} `json:"set,omitempty"`
+
+	// ShardKey The workflow's shard key. Required when the application's system database is sharded.
+	ShardKey *string `json:"shardKey,omitempty"`
+}
+
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
 	// Schema A URL to the JSON Schema for this object.
@@ -1424,7 +1578,13 @@ type Workflow struct {
 	ExecutorId      *string    `json:"executorId"`
 	ForkedFrom      *string    `json:"forkedFrom"`
 	Input           *string    `json:"input"`
-	Output          *string    `json:"output"`
+
+	// ObjectId The ID of the durable object the workflow runs on. Null whenever objectName is.
+	ObjectId *string `json:"objectId"`
+
+	// ObjectName The type of the durable object the workflow runs on. Null for a workflow that is not a durable object method, or from DBOS Transact releases before durable objects.
+	ObjectName *string `json:"objectName"`
+	Output     *string `json:"output"`
 
 	// ParentShardKey The parent workflow's shard key. Null for a workflow without a parent, or on an unsharded system database.
 	ParentShardKey    *string `json:"parentShardKey"`
@@ -1464,39 +1624,48 @@ type WorkflowAggregatesBody struct {
 	// Schema A URL to the JSON Schema for this object.
 	//
 	// Examples: //schemas/WorkflowAggregatesBody.json
-	Schema                  *string                 `json:"$schema,omitempty"`
-	AppVersion              *[]string               `json:"appVersion,omitempty"`
-	Attributes              *map[string]interface{} `json:"attributes,omitempty"`
-	CompletedAfter          *time.Time              `json:"completedAfter,omitempty"`
-	CompletedBefore         *time.Time              `json:"completedBefore,omitempty"`
-	DequeuedAfter           *time.Time              `json:"dequeuedAfter,omitempty"`
-	DequeuedBefore          *time.Time              `json:"dequeuedBefore,omitempty"`
-	EndTime                 *time.Time              `json:"endTime,omitempty"`
-	ExecutorId              *[]string               `json:"executorId,omitempty"`
-	ForkedFrom              *[]string               `json:"forkedFrom,omitempty"`
-	GroupByAppVersion       *bool                   `json:"groupByAppVersion,omitempty"`
-	GroupByApplicationName  *bool                   `json:"groupByApplicationName,omitempty"`
-	GroupByExecutorId       *bool                   `json:"groupByExecutorId,omitempty"`
-	GroupByQueueName        *bool                   `json:"groupByQueueName,omitempty"`
-	GroupByStatus           *bool                   `json:"groupByStatus,omitempty"`
-	GroupByWorkflowName     *bool                   `json:"groupByWorkflowName,omitempty"`
-	HasParent               *bool                   `json:"hasParent,omitempty"`
-	IsFork                  *bool                   `json:"isFork,omitempty"`
-	ParentWorkflowId        *[]string               `json:"parentWorkflowId,omitempty"`
-	QueueName               *[]string               `json:"queueName,omitempty"`
-	ScheduleName            *[]string               `json:"scheduleName,omitempty"`
-	SelectCount             *bool                   `json:"selectCount,omitempty"`
-	SelectMaxQueueWaitMs    *bool                   `json:"selectMaxQueueWaitMs,omitempty"`
-	SelectMaxTotalLatencyMs *bool                   `json:"selectMaxTotalLatencyMs,omitempty"`
-	SelectMinCreatedAt      *bool                   `json:"selectMinCreatedAt,omitempty"`
-	StartTime               *time.Time              `json:"startTime,omitempty"`
-	Status                  *[]string               `json:"status,omitempty"`
-	TimeBucketSizeMs        *int64                  `json:"timeBucketSizeMs,omitempty"`
-	User                    *[]string               `json:"user,omitempty"`
-	WasForkedFrom           *bool                   `json:"wasForkedFrom,omitempty"`
-	WorkflowIdPrefix        *[]string               `json:"workflowIdPrefix,omitempty"`
-	WorkflowIds             *[]string               `json:"workflowIds,omitempty"`
-	WorkflowName            *[]string               `json:"workflowName,omitempty"`
+	Schema                 *string                 `json:"$schema,omitempty"`
+	AppVersion             *[]string               `json:"appVersion,omitempty"`
+	Attributes             *map[string]interface{} `json:"attributes,omitempty"`
+	CompletedAfter         *time.Time              `json:"completedAfter,omitempty"`
+	CompletedBefore        *time.Time              `json:"completedBefore,omitempty"`
+	DequeuedAfter          *time.Time              `json:"dequeuedAfter,omitempty"`
+	DequeuedBefore         *time.Time              `json:"dequeuedBefore,omitempty"`
+	EndTime                *time.Time              `json:"endTime,omitempty"`
+	ExecutorId             *[]string               `json:"executorId,omitempty"`
+	ForkedFrom             *[]string               `json:"forkedFrom,omitempty"`
+	GroupByAppVersion      *bool                   `json:"groupByAppVersion,omitempty"`
+	GroupByApplicationName *bool                   `json:"groupByApplicationName,omitempty"`
+	GroupByExecutorId      *bool                   `json:"groupByExecutorId,omitempty"`
+
+	// GroupByObjectName Group by durable object type, under the group key object_name. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	GroupByObjectName   *bool `json:"groupByObjectName,omitempty"`
+	GroupByQueueName    *bool `json:"groupByQueueName,omitempty"`
+	GroupByStatus       *bool `json:"groupByStatus,omitempty"`
+	GroupByWorkflowName *bool `json:"groupByWorkflowName,omitempty"`
+	HasParent           *bool `json:"hasParent,omitempty"`
+	IsFork              *bool `json:"isFork,omitempty"`
+
+	// ObjectId Match workflows run on durable objects with any of these IDs. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	ObjectId *[]string `json:"objectId,omitempty"`
+
+	// ObjectName Match workflows run on durable objects of any of these types. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	ObjectName              *[]string  `json:"objectName,omitempty"`
+	ParentWorkflowId        *[]string  `json:"parentWorkflowId,omitempty"`
+	QueueName               *[]string  `json:"queueName,omitempty"`
+	ScheduleName            *[]string  `json:"scheduleName,omitempty"`
+	SelectCount             *bool      `json:"selectCount,omitempty"`
+	SelectMaxQueueWaitMs    *bool      `json:"selectMaxQueueWaitMs,omitempty"`
+	SelectMaxTotalLatencyMs *bool      `json:"selectMaxTotalLatencyMs,omitempty"`
+	SelectMinCreatedAt      *bool      `json:"selectMinCreatedAt,omitempty"`
+	StartTime               *time.Time `json:"startTime,omitempty"`
+	Status                  *[]string  `json:"status,omitempty"`
+	TimeBucketSizeMs        *int64     `json:"timeBucketSizeMs,omitempty"`
+	User                    *[]string  `json:"user,omitempty"`
+	WasForkedFrom           *bool      `json:"wasForkedFrom,omitempty"`
+	WorkflowIdPrefix        *[]string  `json:"workflowIdPrefix,omitempty"`
+	WorkflowIds             *[]string  `json:"workflowIds,omitempty"`
+	WorkflowName            *[]string  `json:"workflowName,omitempty"`
 }
 
 // WorkflowMetricBreakdown defines model for WorkflowMetricBreakdown.
@@ -1754,6 +1923,12 @@ type WorkflowMetricsHistoryBody struct {
 	// HasParent Unsupported by the archive; when set the breakdowns are unavailable.
 	HasParent *bool `json:"hasParent,omitempty"`
 
+	// ObjectId Unsupported by the archive; when set the breakdowns are unavailable.
+	ObjectId *[]string `json:"objectId,omitempty"`
+
+	// ObjectName Unsupported by the archive; when set the breakdowns are unavailable.
+	ObjectName *[]string `json:"objectName,omitempty"`
+
 	// ParentWorkflowId Unsupported by the archive; when set the breakdowns are unavailable.
 	ParentWorkflowId *[]string `json:"parentWorkflowId,omitempty"`
 	QueueName        *[]string `json:"queueName,omitempty"`
@@ -1832,6 +2007,12 @@ type WorkflowMetricsLiveBody struct {
 	// Nonterminal The part of the nonterminal component to compute. breakdowns: the categorical breakdowns; its histogram is unavailable with not_requested. bins: the histogram, with the filter applied at the source; the categorical breakdowns are unavailable with not_requested. none: no nonterminal source work; the component is not_requested. A part not requested joins no combined chart.
 	Nonterminal *WorkflowMetricsLiveBodyNonterminal `json:"nonterminal,omitempty"`
 
+	// ObjectId Unsupported by the archive; when set the breakdowns are unavailable.
+	ObjectId *[]string `json:"objectId,omitempty"`
+
+	// ObjectName Unsupported by the archive; when set the breakdowns are unavailable.
+	ObjectName *[]string `json:"objectName,omitempty"`
+
 	// ParentWorkflowId Unsupported by the archive; when set the breakdowns are unavailable.
 	ParentWorkflowId *[]string `json:"parentWorkflowId,omitempty"`
 	QueueName        *[]string `json:"queueName,omitempty"`
@@ -1892,7 +2073,13 @@ type WorkflowSearchBody struct {
 	Limit           *int64                  `json:"limit,omitempty"`
 	LoadInput       *bool                   `json:"loadInput,omitempty"`
 	LoadOutput      *bool                   `json:"loadOutput,omitempty"`
-	Offset          *int64                  `json:"offset,omitempty"`
+
+	// ObjectId Match workflows run on durable objects with any of these IDs. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	ObjectId *[]string `json:"objectId,omitempty"`
+
+	// ObjectName Match workflows run on durable objects of any of these types. Needs DBOS Transact Python 3.8 or TypeScript 5.8.
+	ObjectName *[]string `json:"objectName,omitempty"`
+	Offset     *int64    `json:"offset,omitempty"`
 
 	// ParentShardKey Match workflows whose parents are under any of these shard keys.
 	ParentShardKey   *[]string `json:"parentShardKey,omitempty"`
@@ -1937,10 +2124,51 @@ type ListAppsParams struct {
 	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
 }
 
+// GetArchivedWorkflowParams defines parameters for GetArchivedWorkflow.
+type GetArchivedWorkflowParams struct {
+	// CompletedAt The archived workflow's completion time, as its completedAt reports it.
+	CompletedAt time.Time `form:"completedAt" json:"completedAt"`
+}
+
+// ListArchivedWorkflowEventsParams defines parameters for ListArchivedWorkflowEvents.
+type ListArchivedWorkflowEventsParams struct {
+	// CompletedAt The archived workflow's completion time, as its completedAt reports it.
+	CompletedAt time.Time `form:"completedAt" json:"completedAt"`
+}
+
+// ImportArchivedWorkflowParams defines parameters for ImportArchivedWorkflow.
+type ImportArchivedWorkflowParams struct {
+	// CompletedAt The archived workflow's completion time, as its completedAt reports it.
+	CompletedAt time.Time `form:"completedAt" json:"completedAt"`
+}
+
+// ListArchivedWorkflowNotificationsParams defines parameters for ListArchivedWorkflowNotifications.
+type ListArchivedWorkflowNotificationsParams struct {
+	// CompletedAt The archived workflow's completion time, as its completedAt reports it.
+	CompletedAt time.Time `form:"completedAt" json:"completedAt"`
+}
+
+// ListArchivedWorkflowStepsParams defines parameters for ListArchivedWorkflowSteps.
+type ListArchivedWorkflowStepsParams struct {
+	// CompletedAt The archived workflow's completion time, as its completedAt reports it.
+	CompletedAt time.Time `form:"completedAt" json:"completedAt"`
+	Limit       *int64    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset      *int64    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListArchivedWorkflowStreamsParams defines parameters for ListArchivedWorkflowStreams.
+type ListArchivedWorkflowStreamsParams struct {
+	// CompletedAt The archived workflow's completion time, as its completedAt reports it.
+	CompletedAt time.Time `form:"completedAt" json:"completedAt"`
+}
+
 // ListMetricsParams defines parameters for ListMetrics.
 type ListMetricsParams struct {
 	StartTime time.Time `form:"startTime" json:"startTime"`
 	EndTime   time.Time `form:"endTime" json:"endTime"`
+
+	// MetricType Lists only the metrics of this type. Omit it to list every type.
+	MetricType *string `form:"metricType,omitempty" json:"metricType,omitempty"`
 }
 
 // ListSchedulesParams defines parameters for ListSchedules.
@@ -2032,6 +2260,9 @@ type RegisterAppJSONRequestBody = PutAppInputBody
 // CreateAlertingRuleJSONRequestBody defines body for CreateAlertingRule for application/json ContentType.
 type CreateAlertingRuleJSONRequestBody = CreateAlertInputBody
 
+// SearchArchivedWorkflowsJSONRequestBody defines body for SearchArchivedWorkflows for application/json ContentType.
+type SearchArchivedWorkflowsJSONRequestBody = ArchiveSearchBody
+
 // SetAutoscalingPolicyJSONRequestBody defines body for SetAutoscalingPolicy for application/json ContentType.
 type SetAutoscalingPolicyJSONRequestBody = AutoscalePolicy
 
@@ -2068,6 +2299,12 @@ type BulkForkWorkflowsFromFailureJSONRequestBody = BulkForkFromFailureBody
 // BulkResumeWorkflowsJSONRequestBody defines body for BulkResumeWorkflows for application/json ContentType.
 type BulkResumeWorkflowsJSONRequestBody = BulkResumeInputBody
 
+// BulkRewindWorkflowsJSONRequestBody defines body for BulkRewindWorkflows for application/json ContentType.
+type BulkRewindWorkflowsJSONRequestBody = BulkRewindBody
+
+// BulkUpdateWorkflowAttributesJSONRequestBody defines body for BulkUpdateWorkflowAttributes for application/json ContentType.
+type BulkUpdateWorkflowAttributesJSONRequestBody = BulkUpdateWorkflowAttributesBody
+
 // ImportWorkflowJSONRequestBody defines body for ImportWorkflow for application/json ContentType.
 type ImportWorkflowJSONRequestBody = ImportWorkflowInputBody
 
@@ -2079,6 +2316,9 @@ type GetWorkflowMetricsLiveJSONRequestBody = WorkflowMetricsLiveBody
 
 // SearchWorkflowsJSONRequestBody defines body for SearchWorkflows for application/json ContentType.
 type SearchWorkflowsJSONRequestBody = WorkflowSearchBody
+
+// UpdateWorkflowAttributesJSONRequestBody defines body for UpdateWorkflowAttributes for application/json ContentType.
+type UpdateWorkflowAttributesJSONRequestBody = UpdateWorkflowAttributesBody
 
 // CancelWorkflowJSONRequestBody defines body for CancelWorkflow for application/json ContentType.
 type CancelWorkflowJSONRequestBody = CancelWorkflowInputBody
@@ -2118,6 +2358,224 @@ type RenameWorkspaceJSONRequestBody = RenameWorkspaceInputBody
 
 // RegisterUserJSONRequestBody defines body for RegisterUser for application/json ContentType.
 type RegisterUserJSONRequestBody = RegisterUserInputBody
+
+// Getter for additional properties for SignupAttributionBody. Returns the specified
+// element and whether it was found
+func (a SignupAttributionBody) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for SignupAttributionBody
+func (a *SignupAttributionBody) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for SignupAttributionBody to handle AdditionalProperties
+func (a *SignupAttributionBody) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["adConsent"]; found {
+		err = json.Unmarshal(raw, &a.AdConsent)
+		if err != nil {
+			return fmt.Errorf("error reading 'adConsent': %w", err)
+		}
+		delete(object, "adConsent")
+	}
+
+	if raw, found := object["firstSeenAt"]; found {
+		err = json.Unmarshal(raw, &a.FirstSeenAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'firstSeenAt': %w", err)
+		}
+		delete(object, "firstSeenAt")
+	}
+
+	if raw, found := object["gbraid"]; found {
+		err = json.Unmarshal(raw, &a.Gbraid)
+		if err != nil {
+			return fmt.Errorf("error reading 'gbraid': %w", err)
+		}
+		delete(object, "gbraid")
+	}
+
+	if raw, found := object["gclid"]; found {
+		err = json.Unmarshal(raw, &a.Gclid)
+		if err != nil {
+			return fmt.Errorf("error reading 'gclid': %w", err)
+		}
+		delete(object, "gclid")
+	}
+
+	if raw, found := object["landingPage"]; found {
+		err = json.Unmarshal(raw, &a.LandingPage)
+		if err != nil {
+			return fmt.Errorf("error reading 'landingPage': %w", err)
+		}
+		delete(object, "landingPage")
+	}
+
+	if raw, found := object["utmCampaign"]; found {
+		err = json.Unmarshal(raw, &a.UtmCampaign)
+		if err != nil {
+			return fmt.Errorf("error reading 'utmCampaign': %w", err)
+		}
+		delete(object, "utmCampaign")
+	}
+
+	if raw, found := object["utmContent"]; found {
+		err = json.Unmarshal(raw, &a.UtmContent)
+		if err != nil {
+			return fmt.Errorf("error reading 'utmContent': %w", err)
+		}
+		delete(object, "utmContent")
+	}
+
+	if raw, found := object["utmMedium"]; found {
+		err = json.Unmarshal(raw, &a.UtmMedium)
+		if err != nil {
+			return fmt.Errorf("error reading 'utmMedium': %w", err)
+		}
+		delete(object, "utmMedium")
+	}
+
+	if raw, found := object["utmSource"]; found {
+		err = json.Unmarshal(raw, &a.UtmSource)
+		if err != nil {
+			return fmt.Errorf("error reading 'utmSource': %w", err)
+		}
+		delete(object, "utmSource")
+	}
+
+	if raw, found := object["utmTerm"]; found {
+		err = json.Unmarshal(raw, &a.UtmTerm)
+		if err != nil {
+			return fmt.Errorf("error reading 'utmTerm': %w", err)
+		}
+		delete(object, "utmTerm")
+	}
+
+	if raw, found := object["wbraid"]; found {
+		err = json.Unmarshal(raw, &a.Wbraid)
+		if err != nil {
+			return fmt.Errorf("error reading 'wbraid': %w", err)
+		}
+		delete(object, "wbraid")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for SignupAttributionBody to handle AdditionalProperties
+func (a SignupAttributionBody) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.AdConsent != nil {
+		object["adConsent"], err = json.Marshal(a.AdConsent)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'adConsent': %w", err)
+		}
+	}
+
+	if a.FirstSeenAt != nil {
+		object["firstSeenAt"], err = json.Marshal(a.FirstSeenAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'firstSeenAt': %w", err)
+		}
+	}
+
+	if a.Gbraid != nil {
+		object["gbraid"], err = json.Marshal(a.Gbraid)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'gbraid': %w", err)
+		}
+	}
+
+	if a.Gclid != nil {
+		object["gclid"], err = json.Marshal(a.Gclid)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'gclid': %w", err)
+		}
+	}
+
+	if a.LandingPage != nil {
+		object["landingPage"], err = json.Marshal(a.LandingPage)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'landingPage': %w", err)
+		}
+	}
+
+	if a.UtmCampaign != nil {
+		object["utmCampaign"], err = json.Marshal(a.UtmCampaign)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'utmCampaign': %w", err)
+		}
+	}
+
+	if a.UtmContent != nil {
+		object["utmContent"], err = json.Marshal(a.UtmContent)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'utmContent': %w", err)
+		}
+	}
+
+	if a.UtmMedium != nil {
+		object["utmMedium"], err = json.Marshal(a.UtmMedium)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'utmMedium': %w", err)
+		}
+	}
+
+	if a.UtmSource != nil {
+		object["utmSource"], err = json.Marshal(a.UtmSource)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'utmSource': %w", err)
+		}
+	}
+
+	if a.UtmTerm != nil {
+		object["utmTerm"], err = json.Marshal(a.UtmTerm)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'utmTerm': %w", err)
+		}
+	}
+
+	if a.Wbraid != nil {
+		object["wbraid"], err = json.Marshal(a.Wbraid)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'wbraid': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -2297,6 +2755,66 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v2/orgs/{orgName}/apps/{appName}/alerting-rules/{ruleId} (the `DeleteAlertingRule` operationId).
 	DeleteAlertingRule(ctx context.Context, orgName string, appName string, ruleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchArchivedWorkflowsWithBody Search archived workflows
+	//
+	// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+	SearchArchivedWorkflowsWithBody(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchArchivedWorkflows Search archived workflows
+	//
+	// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+	SearchArchivedWorkflows(ctx context.Context, orgName string, appName string, body SearchArchivedWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArchivedWorkflow Get archived workflow
+	//
+	// Returns one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId} (the `GetArchivedWorkflow` operationId).
+	GetArchivedWorkflow(ctx context.Context, orgName string, appName string, workflowId string, params *GetArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArchivedWorkflowEvents List archived workflow events
+	//
+	// Lists the events of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/events (the `ListArchivedWorkflowEvents` operationId).
+	ListArchivedWorkflowEvents(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportArchivedWorkflow Import archived workflow
+	//
+	// Copies one archived workflow back into the system database and returns it. Fails if the system database already has a workflow with its ID. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/import (the `ImportArchivedWorkflow` operationId).
+	ImportArchivedWorkflow(ctx context.Context, orgName string, appName string, workflowId string, params *ImportArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArchivedWorkflowNotifications List archived workflow notifications
+	//
+	// Lists the messages sent to one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/notifications (the `ListArchivedWorkflowNotifications` operationId).
+	ListArchivedWorkflowNotifications(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArchivedWorkflowSteps List archived workflow steps
+	//
+	// Lists the steps of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/steps (the `ListArchivedWorkflowSteps` operationId).
+	ListArchivedWorkflowSteps(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArchivedWorkflowStreams List archived workflow streams
+	//
+	// Lists the streams of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/streams (the `ListArchivedWorkflowStreams` operationId).
+	ListArchivedWorkflowStreams(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStreamsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAutoscale Get autoscaling recommendation
 	//
@@ -2591,6 +3109,42 @@ type ClientInterface interface {
 	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-resume (the `BulkResumeWorkflows` operationId).
 	BulkResumeWorkflows(ctx context.Context, orgName string, appName string, body BulkResumeWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BulkRewindWorkflowsWithBody Bulk rewind workflows
+	//
+	// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+	BulkRewindWorkflowsWithBody(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BulkRewindWorkflows Bulk rewind workflows
+	//
+	// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+	BulkRewindWorkflows(ctx context.Context, orgName string, appName string, body BulkRewindWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BulkUpdateWorkflowAttributesWithBody Bulk update workflow attributes
+	//
+	// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+	BulkUpdateWorkflowAttributesWithBody(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BulkUpdateWorkflowAttributes Bulk update workflow attributes
+	//
+	// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+	BulkUpdateWorkflowAttributes(ctx context.Context, orgName string, appName string, body BulkUpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ImportWorkflowWithBody Import workflow
 	//
 	// Takes any type of body and a specified content type.
@@ -2664,6 +3218,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId} (the `GetWorkflow` operationId).
 	GetWorkflow(ctx context.Context, orgName string, appName string, workflowId string, params *GetWorkflowParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflowAttributesWithBody Update workflow attributes
+	//
+	// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+	UpdateWorkflowAttributesWithBody(ctx context.Context, orgName string, appName string, workflowId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflowAttributes Update workflow attributes
+	//
+	// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+	UpdateWorkflowAttributes(ctx context.Context, orgName string, appName string, workflowId string, body UpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelWorkflowWithBody Cancel workflow
 	//
@@ -2813,7 +3385,7 @@ type ClientInterface interface {
 
 	// SetOrgLimitsWithBody Set org limits
 	//
-	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 	//
 	// Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 	//
@@ -2824,7 +3396,7 @@ type ClientInterface interface {
 
 	// SetOrgLimits Set org limits
 	//
-	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 	//
 	// Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 	//
@@ -2960,7 +3532,7 @@ type ClientInterface interface {
 
 	// CreateWorkspaceWithBody Create workspace
 	//
-	// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+	// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2969,7 +3541,7 @@ type ClientInterface interface {
 
 	// CreateWorkspace Create workspace
 	//
-	// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+	// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3290,6 +3862,146 @@ func (c *Client) CreateAlertingRule(ctx context.Context, orgName string, appName
 // Corresponds with DELETE /v2/orgs/{orgName}/apps/{appName}/alerting-rules/{ruleId} (the `DeleteAlertingRule` operationId).
 func (c *Client) DeleteAlertingRule(ctx context.Context, orgName string, appName string, ruleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteAlertingRuleRequest(c.Server, orgName, appName, ruleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchArchivedWorkflowsWithBody Search archived workflows
+//
+// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+func (c *Client) SearchArchivedWorkflowsWithBody(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchArchivedWorkflowsRequestWithBody(c.Server, orgName, appName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchArchivedWorkflows Search archived workflows
+//
+// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+func (c *Client) SearchArchivedWorkflows(ctx context.Context, orgName string, appName string, body SearchArchivedWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchArchivedWorkflowsRequest(c.Server, orgName, appName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArchivedWorkflow Get archived workflow
+//
+// Returns one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId} (the `GetArchivedWorkflow` operationId).
+func (c *Client) GetArchivedWorkflow(ctx context.Context, orgName string, appName string, workflowId string, params *GetArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArchivedWorkflowRequest(c.Server, orgName, appName, workflowId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArchivedWorkflowEvents List archived workflow events
+//
+// Lists the events of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/events (the `ListArchivedWorkflowEvents` operationId).
+func (c *Client) ListArchivedWorkflowEvents(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArchivedWorkflowEventsRequest(c.Server, orgName, appName, workflowId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportArchivedWorkflow Import archived workflow
+//
+// Copies one archived workflow back into the system database and returns it. Fails if the system database already has a workflow with its ID. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/import (the `ImportArchivedWorkflow` operationId).
+func (c *Client) ImportArchivedWorkflow(ctx context.Context, orgName string, appName string, workflowId string, params *ImportArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportArchivedWorkflowRequest(c.Server, orgName, appName, workflowId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArchivedWorkflowNotifications List archived workflow notifications
+//
+// Lists the messages sent to one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/notifications (the `ListArchivedWorkflowNotifications` operationId).
+func (c *Client) ListArchivedWorkflowNotifications(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArchivedWorkflowNotificationsRequest(c.Server, orgName, appName, workflowId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArchivedWorkflowSteps List archived workflow steps
+//
+// Lists the steps of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/steps (the `ListArchivedWorkflowSteps` operationId).
+func (c *Client) ListArchivedWorkflowSteps(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArchivedWorkflowStepsRequest(c.Server, orgName, appName, workflowId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArchivedWorkflowStreams List archived workflow streams
+//
+// Lists the streams of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/streams (the `ListArchivedWorkflowStreams` operationId).
+func (c *Client) ListArchivedWorkflowStreams(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStreamsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArchivedWorkflowStreamsRequest(c.Server, orgName, appName, workflowId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -4003,6 +4715,82 @@ func (c *Client) BulkResumeWorkflows(ctx context.Context, orgName string, appNam
 	return c.Client.Do(req)
 }
 
+// BulkRewindWorkflowsWithBody Bulk rewind workflows
+//
+// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+func (c *Client) BulkRewindWorkflowsWithBody(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBulkRewindWorkflowsRequestWithBody(c.Server, orgName, appName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BulkRewindWorkflows Bulk rewind workflows
+//
+// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+func (c *Client) BulkRewindWorkflows(ctx context.Context, orgName string, appName string, body BulkRewindWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBulkRewindWorkflowsRequest(c.Server, orgName, appName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BulkUpdateWorkflowAttributesWithBody Bulk update workflow attributes
+//
+// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+func (c *Client) BulkUpdateWorkflowAttributesWithBody(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBulkUpdateWorkflowAttributesRequestWithBody(c.Server, orgName, appName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BulkUpdateWorkflowAttributes Bulk update workflow attributes
+//
+// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+func (c *Client) BulkUpdateWorkflowAttributes(ctx context.Context, orgName string, appName string, body BulkUpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBulkUpdateWorkflowAttributesRequest(c.Server, orgName, appName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ImportWorkflowWithBody Import workflow
 //
 // Takes any type of body and a specified content type.
@@ -4167,6 +4955,44 @@ func (c *Client) DeleteWorkflow(ctx context.Context, orgName string, appName str
 // Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId} (the `GetWorkflow` operationId).
 func (c *Client) GetWorkflow(ctx context.Context, orgName string, appName string, workflowId string, params *GetWorkflowParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWorkflowRequest(c.Server, orgName, appName, workflowId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkflowAttributesWithBody Update workflow attributes
+//
+// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+func (c *Client) UpdateWorkflowAttributesWithBody(ctx context.Context, orgName string, appName string, workflowId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkflowAttributesRequestWithBody(c.Server, orgName, appName, workflowId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkflowAttributes Update workflow attributes
+//
+// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+func (c *Client) UpdateWorkflowAttributes(ctx context.Context, orgName string, appName string, workflowId string, body UpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkflowAttributesRequest(c.Server, orgName, appName, workflowId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4525,7 +5351,7 @@ func (c *Client) JoinOrg(ctx context.Context, orgName string, body JoinOrgJSONRe
 
 // SetOrgLimitsWithBody Set org limits
 //
-// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 //
 // Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 //
@@ -4546,7 +5372,7 @@ func (c *Client) SetOrgLimitsWithBody(ctx context.Context, orgName string, conte
 
 // SetOrgLimits Set org limits
 //
-// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 //
 // Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 //
@@ -4862,7 +5688,7 @@ func (c *Client) ListWorkspaces(ctx context.Context, orgName string, reqEditors 
 
 // CreateWorkspaceWithBody Create workspace
 //
-// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4881,7 +5707,7 @@ func (c *Client) CreateWorkspaceWithBody(ctx context.Context, orgName string, co
 
 // CreateWorkspace Create workspace
 //
-// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5548,6 +6374,510 @@ func NewDeleteAlertingRuleRequest(server string, orgName string, appName string,
 	return req, nil
 }
 
+// NewSearchArchivedWorkflowsRequest calls the generic SearchArchivedWorkflows builder with application/json body
+func NewSearchArchivedWorkflowsRequest(server string, orgName string, appName string, body SearchArchivedWorkflowsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSearchArchivedWorkflowsRequestWithBody(server, orgName, appName, "application/json", bodyReader)
+}
+
+// NewSearchArchivedWorkflowsRequestWithBody constructs an http.Request for the SearchArchivedWorkflows method, with any body, and a specified content type
+func NewSearchArchivedWorkflowsRequestWithBody(server string, orgName string, appName string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/search", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetArchivedWorkflowRequest constructs an http.Request for the GetArchivedWorkflow method
+func NewGetArchivedWorkflowRequest(server string, orgName string, appName string, workflowId string, params *GetArchivedWorkflowParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "completedAt", params.CompletedAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListArchivedWorkflowEventsRequest constructs an http.Request for the ListArchivedWorkflowEvents method
+func NewListArchivedWorkflowEventsRequest(server string, orgName string, appName string, workflowId string, params *ListArchivedWorkflowEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/%s/events", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "completedAt", params.CompletedAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewImportArchivedWorkflowRequest constructs an http.Request for the ImportArchivedWorkflow method
+func NewImportArchivedWorkflowRequest(server string, orgName string, appName string, workflowId string, params *ImportArchivedWorkflowParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/%s/import", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "completedAt", params.CompletedAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListArchivedWorkflowNotificationsRequest constructs an http.Request for the ListArchivedWorkflowNotifications method
+func NewListArchivedWorkflowNotificationsRequest(server string, orgName string, appName string, workflowId string, params *ListArchivedWorkflowNotificationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/%s/notifications", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "completedAt", params.CompletedAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListArchivedWorkflowStepsRequest constructs an http.Request for the ListArchivedWorkflowSteps method
+func NewListArchivedWorkflowStepsRequest(server string, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStepsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/%s/steps", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "completedAt", params.CompletedAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListArchivedWorkflowStreamsRequest constructs an http.Request for the ListArchivedWorkflowStreams method
+func NewListArchivedWorkflowStreamsRequest(server string, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStreamsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/archive/workflows/%s/streams", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", false, "completedAt", params.CompletedAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAutoscaleRequest constructs an http.Request for the GetAutoscale method
 func NewGetAutoscaleRequest(server string, orgName string, appName string) (*http.Request, error) {
 	var err error
@@ -5870,6 +7200,18 @@ func NewListMetricsRequest(server string, orgName string, appName string, params
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.MetricType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "metricType", *params.MetricType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -7149,6 +8491,114 @@ func NewBulkResumeWorkflowsRequestWithBody(server string, orgName string, appNam
 	return req, nil
 }
 
+// NewBulkRewindWorkflowsRequest calls the generic BulkRewindWorkflows builder with application/json body
+func NewBulkRewindWorkflowsRequest(server string, orgName string, appName string, body BulkRewindWorkflowsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBulkRewindWorkflowsRequestWithBody(server, orgName, appName, "application/json", bodyReader)
+}
+
+// NewBulkRewindWorkflowsRequestWithBody constructs an http.Request for the BulkRewindWorkflows method, with any body, and a specified content type
+func NewBulkRewindWorkflowsRequestWithBody(server string, orgName string, appName string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/workflows/bulk-rewind", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBulkUpdateWorkflowAttributesRequest calls the generic BulkUpdateWorkflowAttributes builder with application/json body
+func NewBulkUpdateWorkflowAttributesRequest(server string, orgName string, appName string, body BulkUpdateWorkflowAttributesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBulkUpdateWorkflowAttributesRequestWithBody(server, orgName, appName, "application/json", bodyReader)
+}
+
+// NewBulkUpdateWorkflowAttributesRequestWithBody constructs an http.Request for the BulkUpdateWorkflowAttributes method, with any body, and a specified content type
+func NewBulkUpdateWorkflowAttributesRequestWithBody(server string, orgName string, appName string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/workflows/bulk-update-attributes", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewImportWorkflowRequest calls the generic ImportWorkflow builder with application/json body
 func NewImportWorkflowRequest(server string, orgName string, appName string, body ImportWorkflowJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -7523,6 +8973,67 @@ func NewGetWorkflowRequest(server string, orgName string, appName string, workfl
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUpdateWorkflowAttributesRequest calls the generic UpdateWorkflowAttributes builder with application/json body
+func NewUpdateWorkflowAttributesRequest(server string, orgName string, appName string, workflowId string, body UpdateWorkflowAttributesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorkflowAttributesRequestWithBody(server, orgName, appName, workflowId, "application/json", bodyReader)
+}
+
+// NewUpdateWorkflowAttributesRequestWithBody constructs an http.Request for the UpdateWorkflowAttributes method, with any body, and a specified content type
+func NewUpdateWorkflowAttributesRequestWithBody(server string, orgName string, appName string, workflowId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "orgName", orgName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appName", appName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v2/orgs/%s/apps/%s/workflows/%s/attributes", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -9565,6 +11076,78 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v2/orgs/{orgName}/apps/{appName}/alerting-rules/{ruleId} (the `DeleteAlertingRule` operationId).
 	DeleteAlertingRuleWithResponse(ctx context.Context, orgName string, appName string, ruleId string, reqEditors ...RequestEditorFn) (*DeleteAlertingRuleResponse, error)
 
+	// SearchArchivedWorkflowsWithBodyWithResponse Search archived workflows
+	//
+	// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+	SearchArchivedWorkflowsWithBodyWithResponse(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SearchArchivedWorkflowsResponse, error)
+
+	// SearchArchivedWorkflowsWithResponse Search archived workflows
+	//
+	// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+	SearchArchivedWorkflowsWithResponse(ctx context.Context, orgName string, appName string, body SearchArchivedWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*SearchArchivedWorkflowsResponse, error)
+
+	// GetArchivedWorkflowWithResponse Get archived workflow
+	//
+	// Returns one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId} (the `GetArchivedWorkflow` operationId).
+	GetArchivedWorkflowWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *GetArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*GetArchivedWorkflowResponse, error)
+
+	// ListArchivedWorkflowEventsWithResponse List archived workflow events
+	//
+	// Lists the events of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/events (the `ListArchivedWorkflowEvents` operationId).
+	ListArchivedWorkflowEventsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowEventsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowEventsResponse, error)
+
+	// ImportArchivedWorkflowWithResponse Import archived workflow
+	//
+	// Copies one archived workflow back into the system database and returns it. Fails if the system database already has a workflow with its ID. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/import (the `ImportArchivedWorkflow` operationId).
+	ImportArchivedWorkflowWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ImportArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*ImportArchivedWorkflowResponse, error)
+
+	// ListArchivedWorkflowNotificationsWithResponse List archived workflow notifications
+	//
+	// Lists the messages sent to one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/notifications (the `ListArchivedWorkflowNotifications` operationId).
+	ListArchivedWorkflowNotificationsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowNotificationsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowNotificationsResponse, error)
+
+	// ListArchivedWorkflowStepsWithResponse List archived workflow steps
+	//
+	// Lists the steps of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/steps (the `ListArchivedWorkflowSteps` operationId).
+	ListArchivedWorkflowStepsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStepsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowStepsResponse, error)
+
+	// ListArchivedWorkflowStreamsWithResponse List archived workflow streams
+	//
+	// Lists the streams of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/streams (the `ListArchivedWorkflowStreams` operationId).
+	ListArchivedWorkflowStreamsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStreamsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowStreamsResponse, error)
+
 	// GetAutoscaleWithResponse Get autoscaling recommendation
 	//
 	// Computes how many executors each of the application's versions needs right now, given the backlog of its stored autoscaling policy's queue. Returns one entry per version. 404 when no policy is installed; 400 when the policy queue is no longer scalable. Requires a DBOS Teams subscription.
@@ -9892,6 +11475,42 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-resume (the `BulkResumeWorkflows` operationId).
 	BulkResumeWorkflowsWithResponse(ctx context.Context, orgName string, appName string, body BulkResumeWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkResumeWorkflowsResponse, error)
 
+	// BulkRewindWorkflowsWithBodyWithResponse Bulk rewind workflows
+	//
+	// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+	BulkRewindWorkflowsWithBodyWithResponse(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkRewindWorkflowsResponse, error)
+
+	// BulkRewindWorkflowsWithResponse Bulk rewind workflows
+	//
+	// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+	BulkRewindWorkflowsWithResponse(ctx context.Context, orgName string, appName string, body BulkRewindWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkRewindWorkflowsResponse, error)
+
+	// BulkUpdateWorkflowAttributesWithBodyWithResponse Bulk update workflow attributes
+	//
+	// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+	BulkUpdateWorkflowAttributesWithBodyWithResponse(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkUpdateWorkflowAttributesResponse, error)
+
+	// BulkUpdateWorkflowAttributesWithResponse Bulk update workflow attributes
+	//
+	// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+	BulkUpdateWorkflowAttributesWithResponse(ctx context.Context, orgName string, appName string, body BulkUpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkUpdateWorkflowAttributesResponse, error)
+
 	// ImportWorkflowWithBodyWithResponse Import workflow
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -9969,6 +11588,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId} (the `GetWorkflow` operationId).
 	GetWorkflowWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *GetWorkflowParams, reqEditors ...RequestEditorFn) (*GetWorkflowResponse, error)
+
+	// UpdateWorkflowAttributesWithBodyWithResponse Update workflow attributes
+	//
+	// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+	UpdateWorkflowAttributesWithBodyWithResponse(ctx context.Context, orgName string, appName string, workflowId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowAttributesResponse, error)
+
+	// UpdateWorkflowAttributesWithResponse Update workflow attributes
+	//
+	// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+	UpdateWorkflowAttributesWithResponse(ctx context.Context, orgName string, appName string, workflowId string, body UpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowAttributesResponse, error)
 
 	// CancelWorkflowWithBodyWithResponse Cancel workflow
 	//
@@ -10134,7 +11771,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetOrgLimitsWithBodyWithResponse Set org limits
 	//
-	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 	//
 	// Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 	//
@@ -10145,7 +11782,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetOrgLimitsWithResponse Set org limits
 	//
-	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+	// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 	//
 	// Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 	//
@@ -10303,7 +11940,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWorkspaceWithBodyWithResponse Create workspace
 	//
-	// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+	// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10312,7 +11949,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWorkspaceWithResponse Create workspace
 	//
-	// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+	// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10883,6 +12520,342 @@ func (r DeleteAlertingRuleResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteAlertingRuleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchArchivedWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Workflow
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchArchivedWorkflowsResponse) GetJSON200() *[]Workflow {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r SearchArchivedWorkflowsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchArchivedWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchArchivedWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchArchivedWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchArchivedWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArchivedWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Workflow
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetArchivedWorkflowResponse) GetJSON200() *Workflow {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetArchivedWorkflowResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArchivedWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArchivedWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArchivedWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArchivedWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArchivedWorkflowEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Event
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArchivedWorkflowEventsResponse) GetJSON200() *[]Event {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListArchivedWorkflowEventsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArchivedWorkflowEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArchivedWorkflowEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArchivedWorkflowEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArchivedWorkflowEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ImportArchivedWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Workflow
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ImportArchivedWorkflowResponse) GetJSON200() *Workflow {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ImportArchivedWorkflowResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportArchivedWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportArchivedWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportArchivedWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportArchivedWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArchivedWorkflowNotificationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Notification
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArchivedWorkflowNotificationsResponse) GetJSON200() *[]Notification {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListArchivedWorkflowNotificationsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArchivedWorkflowNotificationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArchivedWorkflowNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArchivedWorkflowNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArchivedWorkflowNotificationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArchivedWorkflowStepsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Step
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArchivedWorkflowStepsResponse) GetJSON200() *[]Step {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListArchivedWorkflowStepsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArchivedWorkflowStepsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArchivedWorkflowStepsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArchivedWorkflowStepsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArchivedWorkflowStepsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArchivedWorkflowStreamsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]StreamEntry
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArchivedWorkflowStreamsResponse) GetJSON200() *[]StreamEntry {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListArchivedWorkflowStreamsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArchivedWorkflowStreamsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArchivedWorkflowStreamsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArchivedWorkflowStreamsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArchivedWorkflowStreamsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12225,6 +14198,88 @@ func (r BulkResumeWorkflowsResponse) ContentType() string {
 	return ""
 }
 
+type BulkRewindWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r BulkRewindWorkflowsResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BulkRewindWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BulkRewindWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BulkRewindWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BulkRewindWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BulkUpdateWorkflowAttributesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r BulkUpdateWorkflowAttributesResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BulkUpdateWorkflowAttributesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BulkUpdateWorkflowAttributesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BulkUpdateWorkflowAttributesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BulkUpdateWorkflowAttributesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ImportWorkflowResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -12493,6 +14548,47 @@ func (r GetWorkflowResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateWorkflowAttributesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *ErrorModel
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateWorkflowAttributesResponse) GetApplicationproblemJSONDefault() *ErrorModel {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorkflowAttributesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorkflowAttributesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorkflowAttributesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorkflowAttributesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13102,11 +15198,18 @@ func (r ReleaseDomainClaimResponse) ContentType() string {
 	return ""
 }
 
+// JoinOrgResponse204Headers the declared response headers of an HTTP 204 response for JoinOrg
+type JoinOrgResponse204Headers struct {
+	XDBOSOrgID *string
+}
+
 type JoinOrgResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
 	ApplicationproblemJSONDefault *ErrorModel
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *JoinOrgResponse204Headers
 }
 
 // GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
@@ -14359,6 +16462,126 @@ func (c *ClientWithResponses) DeleteAlertingRuleWithResponse(ctx context.Context
 	return ParseDeleteAlertingRuleResponse(rsp)
 }
 
+// SearchArchivedWorkflowsWithBodyWithResponse Search archived workflows
+//
+// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+func (c *ClientWithResponses) SearchArchivedWorkflowsWithBodyWithResponse(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SearchArchivedWorkflowsResponse, error) {
+	rsp, err := c.SearchArchivedWorkflowsWithBody(ctx, orgName, appName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchArchivedWorkflowsResponse(rsp)
+}
+
+// SearchArchivedWorkflowsWithResponse Search archived workflows
+//
+// Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/search (the `SearchArchivedWorkflows` operationId).
+func (c *ClientWithResponses) SearchArchivedWorkflowsWithResponse(ctx context.Context, orgName string, appName string, body SearchArchivedWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*SearchArchivedWorkflowsResponse, error) {
+	rsp, err := c.SearchArchivedWorkflows(ctx, orgName, appName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchArchivedWorkflowsResponse(rsp)
+}
+
+// GetArchivedWorkflowWithResponse Get archived workflow
+//
+// Returns one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId} (the `GetArchivedWorkflow` operationId).
+func (c *ClientWithResponses) GetArchivedWorkflowWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *GetArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*GetArchivedWorkflowResponse, error) {
+	rsp, err := c.GetArchivedWorkflow(ctx, orgName, appName, workflowId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArchivedWorkflowResponse(rsp)
+}
+
+// ListArchivedWorkflowEventsWithResponse List archived workflow events
+//
+// Lists the events of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/events (the `ListArchivedWorkflowEvents` operationId).
+func (c *ClientWithResponses) ListArchivedWorkflowEventsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowEventsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowEventsResponse, error) {
+	rsp, err := c.ListArchivedWorkflowEvents(ctx, orgName, appName, workflowId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArchivedWorkflowEventsResponse(rsp)
+}
+
+// ImportArchivedWorkflowWithResponse Import archived workflow
+//
+// Copies one archived workflow back into the system database and returns it. Fails if the system database already has a workflow with its ID. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/import (the `ImportArchivedWorkflow` operationId).
+func (c *ClientWithResponses) ImportArchivedWorkflowWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ImportArchivedWorkflowParams, reqEditors ...RequestEditorFn) (*ImportArchivedWorkflowResponse, error) {
+	rsp, err := c.ImportArchivedWorkflow(ctx, orgName, appName, workflowId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportArchivedWorkflowResponse(rsp)
+}
+
+// ListArchivedWorkflowNotificationsWithResponse List archived workflow notifications
+//
+// Lists the messages sent to one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/notifications (the `ListArchivedWorkflowNotifications` operationId).
+func (c *ClientWithResponses) ListArchivedWorkflowNotificationsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowNotificationsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowNotificationsResponse, error) {
+	rsp, err := c.ListArchivedWorkflowNotifications(ctx, orgName, appName, workflowId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArchivedWorkflowNotificationsResponse(rsp)
+}
+
+// ListArchivedWorkflowStepsWithResponse List archived workflow steps
+//
+// Lists the steps of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/steps (the `ListArchivedWorkflowSteps` operationId).
+func (c *ClientWithResponses) ListArchivedWorkflowStepsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStepsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowStepsResponse, error) {
+	rsp, err := c.ListArchivedWorkflowSteps(ctx, orgName, appName, workflowId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArchivedWorkflowStepsResponse(rsp)
+}
+
+// ListArchivedWorkflowStreamsWithResponse List archived workflow streams
+//
+// Lists the streams of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/streams (the `ListArchivedWorkflowStreams` operationId).
+func (c *ClientWithResponses) ListArchivedWorkflowStreamsWithResponse(ctx context.Context, orgName string, appName string, workflowId string, params *ListArchivedWorkflowStreamsParams, reqEditors ...RequestEditorFn) (*ListArchivedWorkflowStreamsResponse, error) {
+	rsp, err := c.ListArchivedWorkflowStreams(ctx, orgName, appName, workflowId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArchivedWorkflowStreamsResponse(rsp)
+}
+
 // GetAutoscaleWithResponse Get autoscaling recommendation
 //
 // Computes how many executors each of the application's versions needs right now, given the backlog of its stored autoscaling policy's queue. Returns one entry per version. 404 when no policy is installed; 400 when the policy queue is no longer scalable. Requires a DBOS Teams subscription.
@@ -14932,6 +17155,66 @@ func (c *ClientWithResponses) BulkResumeWorkflowsWithResponse(ctx context.Contex
 	return ParseBulkResumeWorkflowsResponse(rsp)
 }
 
+// BulkRewindWorkflowsWithBodyWithResponse Bulk rewind workflows
+//
+// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+func (c *ClientWithResponses) BulkRewindWorkflowsWithBodyWithResponse(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkRewindWorkflowsResponse, error) {
+	rsp, err := c.BulkRewindWorkflowsWithBody(ctx, orgName, appName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBulkRewindWorkflowsResponse(rsp)
+}
+
+// BulkRewindWorkflowsWithResponse Bulk rewind workflows
+//
+// Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind (the `BulkRewindWorkflows` operationId).
+func (c *ClientWithResponses) BulkRewindWorkflowsWithResponse(ctx context.Context, orgName string, appName string, body BulkRewindWorkflowsJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkRewindWorkflowsResponse, error) {
+	rsp, err := c.BulkRewindWorkflows(ctx, orgName, appName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBulkRewindWorkflowsResponse(rsp)
+}
+
+// BulkUpdateWorkflowAttributesWithBodyWithResponse Bulk update workflow attributes
+//
+// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+func (c *ClientWithResponses) BulkUpdateWorkflowAttributesWithBodyWithResponse(ctx context.Context, orgName string, appName string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkUpdateWorkflowAttributesResponse, error) {
+	rsp, err := c.BulkUpdateWorkflowAttributesWithBody(ctx, orgName, appName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBulkUpdateWorkflowAttributesResponse(rsp)
+}
+
+// BulkUpdateWorkflowAttributesWithResponse Bulk update workflow attributes
+//
+// Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes (the `BulkUpdateWorkflowAttributes` operationId).
+func (c *ClientWithResponses) BulkUpdateWorkflowAttributesWithResponse(ctx context.Context, orgName string, appName string, body BulkUpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*BulkUpdateWorkflowAttributesResponse, error) {
+	rsp, err := c.BulkUpdateWorkflowAttributes(ctx, orgName, appName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBulkUpdateWorkflowAttributesResponse(rsp)
+}
+
 // ImportWorkflowWithBodyWithResponse Import workflow
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15068,6 +17351,36 @@ func (c *ClientWithResponses) GetWorkflowWithResponse(ctx context.Context, orgNa
 		return nil, err
 	}
 	return ParseGetWorkflowResponse(rsp)
+}
+
+// UpdateWorkflowAttributesWithBodyWithResponse Update workflow attributes
+//
+// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+func (c *ClientWithResponses) UpdateWorkflowAttributesWithBodyWithResponse(ctx context.Context, orgName string, appName string, workflowId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowAttributesResponse, error) {
+	rsp, err := c.UpdateWorkflowAttributesWithBody(ctx, orgName, appName, workflowId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowAttributesResponse(rsp)
+}
+
+// UpdateWorkflowAttributesWithResponse Update workflow attributes
+//
+// Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with "dbos." are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes (the `UpdateWorkflowAttributes` operationId).
+func (c *ClientWithResponses) UpdateWorkflowAttributesWithResponse(ctx context.Context, orgName string, appName string, workflowId string, body UpdateWorkflowAttributesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowAttributesResponse, error) {
+	rsp, err := c.UpdateWorkflowAttributes(ctx, orgName, appName, workflowId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowAttributesResponse(rsp)
 }
 
 // CancelWorkflowWithBodyWithResponse Cancel workflow
@@ -15354,7 +17667,7 @@ func (c *ClientWithResponses) JoinOrgWithResponse(ctx context.Context, orgName s
 
 // SetOrgLimitsWithBodyWithResponse Set org limits
 //
-// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 //
 // Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 //
@@ -15371,7 +17684,7 @@ func (c *ClientWithResponses) SetOrgLimitsWithBodyWithResponse(ctx context.Conte
 
 // SetOrgLimitsWithResponse Set org limits
 //
-// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.
+// Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.
 //
 // Requires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.
 //
@@ -15637,7 +17950,7 @@ func (c *ClientWithResponses) ListWorkspacesWithResponse(ctx context.Context, or
 
 // CreateWorkspaceWithBodyWithResponse Create workspace
 //
-// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15652,7 +17965,7 @@ func (c *ClientWithResponses) CreateWorkspaceWithBodyWithResponse(ctx context.Co
 
 // CreateWorkspaceWithResponse Create workspace
 //
-// Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.
+// Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -16119,6 +18432,237 @@ func ParseDeleteAlertingRuleResponse(rsp *http.Response) (*DeleteAlertingRuleRes
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchArchivedWorkflowsResponse parses an HTTP response from a SearchArchivedWorkflowsWithResponse call
+func ParseSearchArchivedWorkflowsResponse(rsp *http.Response) (*SearchArchivedWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchArchivedWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Workflow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetArchivedWorkflowResponse parses an HTTP response from a GetArchivedWorkflowWithResponse call
+func ParseGetArchivedWorkflowResponse(rsp *http.Response) (*GetArchivedWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArchivedWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workflow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListArchivedWorkflowEventsResponse parses an HTTP response from a ListArchivedWorkflowEventsWithResponse call
+func ParseListArchivedWorkflowEventsResponse(rsp *http.Response) (*ListArchivedWorkflowEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArchivedWorkflowEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Event
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImportArchivedWorkflowResponse parses an HTTP response from a ImportArchivedWorkflowWithResponse call
+func ParseImportArchivedWorkflowResponse(rsp *http.Response) (*ImportArchivedWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportArchivedWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workflow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListArchivedWorkflowNotificationsResponse parses an HTTP response from a ListArchivedWorkflowNotificationsWithResponse call
+func ParseListArchivedWorkflowNotificationsResponse(rsp *http.Response) (*ListArchivedWorkflowNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArchivedWorkflowNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Notification
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListArchivedWorkflowStepsResponse parses an HTTP response from a ListArchivedWorkflowStepsWithResponse call
+func ParseListArchivedWorkflowStepsResponse(rsp *http.Response) (*ListArchivedWorkflowStepsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArchivedWorkflowStepsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Step
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListArchivedWorkflowStreamsResponse parses an HTTP response from a ListArchivedWorkflowStreamsWithResponse call
+func ParseListArchivedWorkflowStreamsResponse(rsp *http.Response) (*ListArchivedWorkflowStreamsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArchivedWorkflowStreamsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []StreamEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorModel
@@ -17066,6 +19610,64 @@ func ParseBulkResumeWorkflowsResponse(rsp *http.Response) (*BulkResumeWorkflowsR
 	return response, nil
 }
 
+// ParseBulkRewindWorkflowsResponse parses an HTTP response from a BulkRewindWorkflowsWithResponse call
+func ParseBulkRewindWorkflowsResponse(rsp *http.Response) (*BulkRewindWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BulkRewindWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBulkUpdateWorkflowAttributesResponse parses an HTTP response from a BulkUpdateWorkflowAttributesWithResponse call
+func ParseBulkUpdateWorkflowAttributesResponse(rsp *http.Response) (*BulkUpdateWorkflowAttributesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BulkUpdateWorkflowAttributesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseImportWorkflowResponse parses an HTTP response from a ImportWorkflowWithResponse call
 func ParseImportWorkflowResponse(rsp *http.Response) (*ImportWorkflowResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -17243,6 +19845,35 @@ func ParseGetWorkflowResponse(rsp *http.Response) (*GetWorkflowResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest ErrorModel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWorkflowAttributesResponse parses an HTTP response from a UpdateWorkflowAttributesWithResponse call
+func ParseUpdateWorkflowAttributesResponse(rsp *http.Response) (*UpdateWorkflowAttributesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorkflowAttributesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest ErrorModel
@@ -17706,6 +20337,19 @@ func ParseJoinOrgResponse(rsp *http.Response) (*JoinOrgResponse, error) {
 		}
 		response.ApplicationproblemJSONDefault = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		var headers JoinOrgResponse204Headers
+		if values := rsp.Header.Values("X-DBOS-Org-ID"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-DBOS-Org-ID", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XDBOSOrgID = &value
+		}
+		response.Headers204 = &headers
 	}
 
 	return response, nil

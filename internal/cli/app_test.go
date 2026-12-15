@@ -844,3 +844,19 @@ func TestRunAppListError(t *testing.T) {
 		t.Errorf("error missing problem title: %v", err)
 	}
 }
+
+func TestRunAppMetricsType(t *testing.T) {
+	isolateConfig(t)
+	srv, query := appReadServer(t, "/v2/orgs/local/apps/myapp/metrics", "[]")
+
+	cmd, _ := appReadCmd(t, srv.URL)
+	cmd.Flags().Duration("since", 24*time.Hour, "")
+	cmd.Flags().String("type", "", "")
+	_ = cmd.Flags().Set("type", "step_count")
+	if err := runAppMetrics(cmd, []string{"myapp"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := query.Get("metricType"); got != "step_count" {
+		t.Errorf("metricType = %q, want step_count", got)
+	}
+}

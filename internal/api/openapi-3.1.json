@@ -174,6 +174,187 @@
         ],
         "type": "object"
       },
+      "ArchiveSearchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "//schemas/ArchiveSearchBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "appVersion": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "attributes": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "completedAfter": {
+            "description": "Narrows the archive files read; a listing that times out should set it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "completedBefore": {
+            "description": "Narrows the archive files read; a listing that times out should set it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "dequeuedAfter": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dequeuedBefore": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "executorId": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "forkedFrom": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hasParent": {
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Archived workflows are listed a page at a time, newest completion first.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "loadInput": {
+            "type": "boolean"
+          },
+          "loadOutput": {
+            "type": "boolean"
+          },
+          "objectId": {
+            "description": "Match workflows run on durable objects with any of these IDs. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "Match workflows run on durable objects of any of these types. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "offset": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parentWorkflowId": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "queueName": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "scheduleName": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "startTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "user": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "wasForkedFrom": {
+            "type": "boolean"
+          },
+          "workflowIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workflowName": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "type": "object"
+      },
       "AuditLogEntry": {
         "additionalProperties": false,
         "properties": {
@@ -508,12 +689,106 @@
           "queueName": {
             "type": "string"
           },
+          "queuePartitionKey": {
+            "description": "Partition key the resumed workflows run under, for a partitioned queue. Defaults to each workflow's own partition key.",
+            "type": "string"
+          },
           "shardKeys": {
             "description": "One shard key per workflow ID, in the same order. Required when the application's system database is sharded.",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "workflowIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workflowIds"
+        ],
+        "type": "object"
+      },
+      "BulkRewindBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "//schemas/BulkRewindBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "appVersion": {
+            "description": "Application version the rewound workflows run under. Defaults to each workflow's own version.",
+            "type": "string"
+          },
+          "fromLastFailure": {
+            "description": "Rewind each workflow from its own last failed step, or its last step if none failed. Mutually exclusive with fromLastStep, fromStep, and fromStepName.",
+            "type": "boolean"
+          },
+          "fromLastStep": {
+            "description": "Rewind each workflow from its own last step. Mutually exclusive with fromLastFailure, fromStep, and fromStepName.",
+            "type": "boolean"
+          },
+          "fromStep": {
+            "description": "Rewind every workflow from this step ID, numbered as the application's SDK numbers steps; 0 means the beginning. Mutually exclusive with fromLastFailure, fromLastStep, and fromStepName.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "fromStepName": {
+            "description": "Rewind every workflow from the last occurrence of this named step. Mutually exclusive with fromLastFailure, fromLastStep, and fromStep.",
+            "type": "string"
+          },
+          "queueName": {
+            "description": "Queue the rewound workflows run on. Defaults to each workflow's own queue.",
+            "type": "string"
+          },
+          "queuePartitionKey": {
+            "description": "Partition key the rewound workflows run under. Defaults to each workflow's own partition key.",
+            "type": "string"
+          },
+          "workflowIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workflowIds"
+        ],
+        "type": "object"
+      },
+      "BulkUpdateWorkflowAttributesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "//schemas/BulkUpdateWorkflowAttributesBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "remove": {
+            "description": "Keys to delete from every workflow. A key a workflow doesn't have is ignored.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "set": {
+            "additionalProperties": {},
+            "description": "Keys to set on every workflow, each to any JSON value. A null value is stored as null; only remove deletes a key. A nested value replaces the key's whole value.",
+            "type": "object"
           },
           "workflowIds": {
             "items": {
@@ -1019,6 +1294,10 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "workflowArchive": {
+            "description": "Whether the executor serves reads of the application's workflow archive.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1033,7 +1312,8 @@
           "language",
           "dbosVersion",
           "executorMetadata",
-          "sharded"
+          "sharded",
+          "workflowArchive"
         ],
         "type": "object"
       },
@@ -1260,7 +1540,7 @@
             "type": "string"
           },
           "metricType": {
-            "description": "Metric type. Known values: workflow_count, step_count (reported by executor SDKs), recovery_count (reported by Conductor). Not an enforced enum; newer SDK versions may report additional values.",
+            "description": "Metric type. Known values: workflow_count, step_count (reported by executor SDKs), recovery_count, conductor_client_requests_count, conductor_client_request_bytes_count (reported by Conductor; the last two count the messages and bytes of client connections, with one metric name per operation and direction). Not an enforced enum; newer SDK versions may report additional values.",
             "type": "string"
           },
           "timeBucket": {
@@ -1425,7 +1705,7 @@
             "type": "integer"
           },
           "maxWorkspaces": {
-            "description": "How many workspaces the org may have. Only DBOS-managed Conductor enforces it, and only when creating a workspace.",
+            "description": "How many workspaces the org may have, enforced when creating a workspace. On self-hosted Conductor it comes from the Conductor license.",
             "format": "int32",
             "type": "integer"
           },
@@ -1736,6 +2016,9 @@
             "readOnly": true,
             "type": "string"
           },
+          "attribution": {
+            "$ref": "#/components/schemas/SignupAttributionBody"
+          },
           "company": {
             "type": "string"
           },
@@ -1846,6 +2129,10 @@
             "type": "string"
           },
           "queueName": {
+            "type": "string"
+          },
+          "queuePartitionKey": {
+            "description": "Partition key the resumed workflow runs under, for a partitioned queue. Defaults to the workflow's own partition key.",
             "type": "string"
           },
           "shardKey": {
@@ -2015,6 +2302,34 @@
               "null"
             ]
           },
+          "objectId": {
+            "description": "The ID of the durable object whose method the schedule runs. Null whenever objectName is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "The type of the durable object whose method the schedule runs. Null for a schedule of an ordinary workflow.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queueName": {
+            "description": "The queue the schedule's runs are enqueued on. Null when it names none, or from DBOS Transact releases that don't report it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queuePartitionKey": {
+            "description": "The queue partition the schedule's runs are enqueued under. Null when they are not partitioned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "scheduleId": {
             "type": "string"
           },
@@ -2054,7 +2369,11 @@
           "automaticBackfill",
           "cronTimezone",
           "applicationName",
-          "shardKey"
+          "shardKey",
+          "queueName",
+          "objectName",
+          "objectId",
+          "queuePartitionKey"
         ],
         "type": "object"
       },
@@ -2090,6 +2409,51 @@
             "maximum": 1000,
             "minimum": 0,
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SignupAttributionBody": {
+        "additionalProperties": true,
+        "properties": {
+          "adConsent": {
+            "description": "granted, or not_required where the visitor's region needs no consent",
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "description": "When the visitor first arrived, RFC 3339",
+            "type": "string"
+          },
+          "gbraid": {
+            "description": "Google Ads click ID for iOS app-to-web clicks",
+            "type": "string"
+          },
+          "gclid": {
+            "description": "Google Ads click ID",
+            "type": "string"
+          },
+          "landingPage": {
+            "description": "Path of the first page visited, starting with /",
+            "type": "string"
+          },
+          "utmCampaign": {
+            "type": "string"
+          },
+          "utmContent": {
+            "type": "string"
+          },
+          "utmMedium": {
+            "type": "string"
+          },
+          "utmSource": {
+            "type": "string"
+          },
+          "utmTerm": {
+            "type": "string"
+          },
+          "wbraid": {
+            "description": "Google Ads click ID for iOS web-to-app clicks",
+            "type": "string"
           }
         },
         "type": "object"
@@ -2414,6 +2778,37 @@
         },
         "type": "object"
       },
+      "UpdateWorkflowAttributesBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "//schemas/UpdateWorkflowAttributesBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "remove": {
+            "description": "Keys to delete. A key the workflow doesn't have is ignored.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "set": {
+            "additionalProperties": {},
+            "description": "Keys to set, each to any JSON value. A null value is stored as null; only remove deletes a key. A nested value replaces the key's whole value.",
+            "type": "object"
+          },
+          "shardKey": {
+            "description": "The workflow's shard key. Required when the application's system database is sharded.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UserProfile": {
         "additionalProperties": false,
         "properties": {
@@ -2578,6 +2973,20 @@
               "null"
             ]
           },
+          "objectId": {
+            "description": "The ID of the durable object the workflow runs on. Null whenever objectName is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "The type of the durable object the workflow runs on. Null for a workflow that is not a durable object method, or from DBOS Transact releases before durable objects.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "output": {
             "type": [
               "string",
@@ -2710,7 +3119,9 @@
           "scheduleName",
           "applicationName",
           "shardKey",
-          "parentShardKey"
+          "parentShardKey",
+          "objectName",
+          "objectId"
         ],
         "type": "object"
       },
@@ -2820,6 +3231,10 @@
           "groupByExecutorId": {
             "type": "boolean"
           },
+          "groupByObjectName": {
+            "description": "Group by durable object type, under the group key object_name. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "type": "boolean"
+          },
           "groupByQueueName": {
             "type": "boolean"
           },
@@ -2834,6 +3249,26 @@
           },
           "isFork": {
             "type": "boolean"
+          },
+          "objectId": {
+            "description": "Match workflows run on durable objects with any of these IDs. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "Match workflows run on durable objects of any of these types. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "parentWorkflowId": {
             "items": {
@@ -3494,6 +3929,26 @@
             "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
             "type": "boolean"
           },
+          "objectId": {
+            "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "parentWorkflowId": {
             "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
             "items": {
@@ -3701,6 +4156,26 @@
             ],
             "type": "string"
           },
+          "objectId": {
+            "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "parentWorkflowId": {
             "description": "Unsupported by the archive; when set the breakdowns are unavailable.",
             "items": {
@@ -3897,6 +4372,26 @@
           },
           "loadOutput": {
             "type": "boolean"
+          },
+          "objectId": {
+            "description": "Match workflows run on durable objects with any of these IDs. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "objectName": {
+            "description": "Match workflows run on durable objects of any of these types. Needs DBOS Transact Python 3.8 or TypeScript 5.8.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "offset": {
             "format": "int64",
@@ -4647,6 +5142,561 @@
         ]
       }
     },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/search": {
+      "post": {
+        "description": "Lists the application's archived workflows, newest completion first. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "searchArchivedWorkflows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveSearchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Workflow"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Search archived workflows",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}": {
+      "get": {
+        "description": "Returns one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "getArchivedWorkflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The archived workflow's completion time, as its completedAt reports it.",
+            "explode": false,
+            "in": "query",
+            "name": "completedAt",
+            "required": true,
+            "schema": {
+              "description": "The archived workflow's completion time, as its completedAt reports it.",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workflow"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get archived workflow",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/events": {
+      "get": {
+        "description": "Lists the events of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "listArchivedWorkflowEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The archived workflow's completion time, as its completedAt reports it.",
+            "explode": false,
+            "in": "query",
+            "name": "completedAt",
+            "required": true,
+            "schema": {
+              "description": "The archived workflow's completion time, as its completedAt reports it.",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Event"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List archived workflow events",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/import": {
+      "post": {
+        "description": "Copies one archived workflow back into the system database and returns it. Fails if the system database already has a workflow with its ID. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "importArchivedWorkflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The archived workflow's completion time, as its completedAt reports it.",
+            "explode": false,
+            "in": "query",
+            "name": "completedAt",
+            "required": true,
+            "schema": {
+              "description": "The archived workflow's completion time, as its completedAt reports it.",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workflow"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Import archived workflow",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/notifications": {
+      "get": {
+        "description": "Lists the messages sent to one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "listArchivedWorkflowNotifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The archived workflow's completion time, as its completedAt reports it.",
+            "explode": false,
+            "in": "query",
+            "name": "completedAt",
+            "required": true,
+            "schema": {
+              "description": "The archived workflow's completion time, as its completedAt reports it.",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Notification"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List archived workflow notifications",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/steps": {
+      "get": {
+        "description": "Lists the steps of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "listArchivedWorkflowSteps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The archived workflow's completion time, as its completedAt reports it.",
+            "explode": false,
+            "in": "query",
+            "name": "completedAt",
+            "required": true,
+            "schema": {
+              "description": "The archived workflow's completion time, as its completedAt reports it.",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Step"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List archived workflow steps",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/archive/workflows/{workflowId}/streams": {
+      "get": {
+        "description": "Lists the streams of one archived workflow. Served only by executors with a workflow archive; without one the application gets 409.",
+        "operationId": "listArchivedWorkflowStreams",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The archived workflow's completion time, as its completedAt reports it.",
+            "explode": false,
+            "in": "query",
+            "name": "completedAt",
+            "required": true,
+            "schema": {
+              "description": "The archived workflow's completion time, as its completedAt reports it.",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StreamEntry"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List archived workflow streams",
+        "tags": [
+          "Workflow Archive"
+        ]
+      }
+    },
     "/v2/orgs/{orgName}/apps/{appName}/autoscale": {
       "get": {
         "description": "Computes how many executors each of the application's versions needs right now, given the backlog of its stored autoscaling policy's queue. Returns one entry per version. 404 when no policy is installed; 400 when the policy queue is no longer scalable. Requires a DBOS Teams subscription.",
@@ -5045,6 +6095,16 @@
             "required": true,
             "schema": {
               "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Lists only the metrics of this type. Omit it to list every type.",
+            "explode": false,
+            "in": "query",
+            "name": "metricType",
+            "schema": {
+              "description": "Lists only the metrics of this type. Omit it to list every type.",
               "type": "string"
             }
           }
@@ -6531,6 +7591,124 @@
         ]
       }
     },
+    "/v2/orgs/{orgName}/apps/{appName}/workflows/bulk-rewind": {
+      "post": {
+        "description": "Rewinds every listed workflow in place, keeping its ID, all or nothing: if any of them is unfinished, missing, or lacks the named step, none is rewound. Not supported on a sharded system database.",
+        "operationId": "bulkRewindWorkflows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkRewindBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Bulk rewind workflows",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/workflows/bulk-update-attributes": {
+      "post": {
+        "description": "Sets and removes the same attribute keys on every listed workflow, of any status, leaving their other keys as they were. All or nothing: if any listed workflow is missing, none is updated, and the 404 names every missing ID. Keys starting with \"dbos.\" are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON. Not supported on a sharded system database.",
+        "operationId": "bulkUpdateWorkflowAttributes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkUpdateWorkflowAttributesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Bulk update workflow attributes",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
     "/v2/orgs/{orgName}/apps/{appName}/workflows/import": {
       "post": {
         "operationId": "importWorkflow",
@@ -6928,6 +8106,73 @@
           }
         },
         "summary": "Get workflow",
+        "tags": [
+          "Workflows"
+        ]
+      }
+    },
+    "/v2/orgs/{orgName}/apps/{appName}/workflows/{workflowId}/attributes": {
+      "patch": {
+        "description": "Sets and removes the named attribute keys of a workflow, of any status, leaving its other keys as they were. Keys starting with \"dbos.\" are Reserved Attributes and can't be set or removed. A request names 1 to 100 keys of at most 256 characters each, and its set is at most 64 KiB as JSON.",
+        "operationId": "updateWorkflowAttributes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgName",
+            "required": true,
+            "schema": {
+              "maxLength": 30,
+              "minLength": 3,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "appName",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 3,
+              "pattern": "^[a-z0-9-_]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workflowId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkflowAttributesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Update workflow attributes",
         "tags": [
           "Workflows"
         ]
@@ -7887,7 +9132,14 @@
         },
         "responses": {
           "204": {
-            "description": "No Content"
+            "description": "No Content",
+            "headers": {
+              "X-DBOS-Org-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -7909,7 +9161,7 @@
     },
     "/v2/orgs/{orgName}/limits": {
       "patch": {
-        "description": "Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription.\n\nRequires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.",
+        "description": "Sets the org's maxTeamMembers, maxConductorApps and maxWorkspaces to the given values and returns the updated org. At least one value must be given; an omitted value is left unchanged. Limits can only be raised here, never lowered; setting a limit to its current value is a no-op. Requires a DBOS Teams subscription. Refused with 403 on self-hosted Conductor, where limits come from the Conductor license.\n\nRequires OAuth. This operation is not registered when the server runs with OAuth disabled (self-hosted no-auth mode), where it responds 404.",
         "operationId": "setOrgLimits",
         "parameters": [
           {
@@ -8683,7 +9935,7 @@
         ]
       },
       "post": {
-        "description": "Creates an empty workspace. On DBOS-managed Conductor, creation is refused once the org has as many workspaces as its maxWorkspaces limit; self-hosted Conductor has no workspace limit.",
+        "description": "Creates an empty workspace. Creation is refused once the org has as many workspaces as its maxWorkspaces limit, which on self-hosted Conductor comes from the Conductor license.",
         "operationId": "createWorkspace",
         "parameters": [
           {

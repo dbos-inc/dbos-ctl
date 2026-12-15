@@ -451,3 +451,55 @@ func TestRunWorkflowGetApplicationName(t *testing.T) {
 		}
 	})
 }
+
+func TestRunWorkflowListObjectFilters(t *testing.T) {
+	isolateConfig(t)
+	srv, body := searchServer(t, "/v2/orgs/local/apps/myapp/workflows/search", "[]")
+
+	cmd, _ := newWorkflowListCmd(t, srv.URL)
+	cmd.Flags().StringSlice("object-name", nil, "")
+	cmd.Flags().StringSlice("object-id", nil, "")
+	_ = cmd.Flags().Set("object-name", "Counter")
+	_ = cmd.Flags().Set("object-id", "c-1")
+	if err := runWorkflowList(cmd, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := (*body)["objectName"].([]any); len(n) != 1 || n[0] != "Counter" {
+		t.Errorf("objectName not sent: %v", (*body)["objectName"])
+	}
+	if n, _ := (*body)["objectId"].([]any); len(n) != 1 || n[0] != "c-1" {
+		t.Errorf("objectId not sent: %v", (*body)["objectId"])
+	}
+}
+
+func TestRunWorkflowGetShowsDurableObject(t *testing.T) {
+	isolateConfig(t)
+	const body = `{"workflowId":"wf-1","status":"SUCCESS","createdAt":"2026-07-30T10:00:00Z","updatedAt":"2026-07-30T10:00:05Z","priority":0,"wasForkedFrom":false,"objectName":"Counter","objectId":"c-1","attributes":"{\"owner\":\"alice\"}"}`
+	srv, _ := appReadServer(t, "/v2/orgs/local/apps/myapp/workflows/wf-1", body)
+
+	cmd, out := workflowCmdAt(t, srv.URL)
+	if err := runWorkflowGet(cmd, []string{"wf-1"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"objectName", "Counter", "objectId", "c-1", "attributes", "alice"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("workflow get detail missing %q:\n%s", want, out.String())
+		}
+	}
+}
+
+func TestRunWorkflowResumePartitionKey(t *testing.T) {
+	isolateConfig(t)
+	srv, rec := mutationServer(t)
+	for _, ids := range [][]string{{"wf-1"}, {"wf-1", "wf-2"}} {
+		cmd, _ := newWorkflowMutCmd(t, srv.URL)
+		cmd.Flags().String("queue-partition-key", "", "")
+		_ = cmd.Flags().Set("queue-partition-key", "tenant-1")
+		if err := runWorkflowResume(cmd, ids); err != nil {
+			t.Fatal(err)
+		}
+		if rec.body["queuePartitionKey"] != "tenant-1" {
+			t.Errorf("resume of %d workflow(s) did not send queuePartitionKey: %v", len(ids), rec.body)
+		}
+	}
+}
