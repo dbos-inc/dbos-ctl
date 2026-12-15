@@ -24,9 +24,21 @@ const resetTimeout = 10 * time.Minute
 // waits with nothing on stderr to say why. Finite, so it reports instead.
 const dropTimeout = 2 * time.Minute
 
-// applicationOwnedTables are the tables carrying an application_name column,
-// added by migrations 100-104. An application-scoped reset deletes from these
-// and lets the foreign keys take most of the rest: notifications,
+// ownershipColumnTables are the tables migrations 100-104 gave an
+// application_name column, one table per migration. A rename refuses a schema
+// that has some of these columns and not others: see checkOwnershipColumns.
+var ownershipColumnTables = []string{
+	"operation_outputs",
+	"workflow_status",
+	"queues",
+	"workflow_schedules",
+	"application_versions",
+}
+
+// applicationOwnedTables are the tables carrying an application_name column:
+// ownershipColumnTables, plus durable_object_state, which migration 138
+// created with the column already in place. An application-scoped reset
+// deletes from these and lets the foreign keys take most of the rest: notifications,
 // workflow_events, workflow_events_history and streams reference
 // workflow_status ON DELETE CASCADE, so removing a workflow removes its
 // messages, events, and streams with it. The two tables no cascade reaches --
@@ -37,12 +49,17 @@ const dropTimeout = 2 * time.Minute
 // migration 104 added, and a step row could in principle name an application
 // its workflow does not; deleting by that column is how it is emptied in any
 // case, since migration 112 dropped the cascade it used to be reachable by.
+//
+// durable_object_state has no foreign key at all, by design: object state
+// outlives the workflows that wrote it. Its own application_name is the only
+// way to scope it.
 var applicationOwnedTables = []string{
 	"operation_outputs",
 	"workflow_status",
 	"queues",
 	"workflow_schedules",
 	"application_versions",
+	"durable_object_state",
 }
 
 // workflowPayloadTables hold one row per workflow, keyed by workflow_uuid, and
@@ -113,6 +130,7 @@ var SparedTables = []string{
 // a freshly migrated database.
 var SystemTables = []string{
 	"application_versions",
+	"durable_object_state",
 	"event_dispatch_kv",
 	"notifications",
 	"operation_outputs",

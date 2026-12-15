@@ -137,8 +137,8 @@ Two ways to bypass the flow:
 | `dbosctl app list` | List applications in the org, with their workspace (`-w`/`--workspace` to list one workspace) |
 | `dbosctl app get <name>` | Show one application's details |
 | `dbosctl app versions <name>` | List an application's versions |
-| `dbosctl app executors <name>` | List an application's connected executors |
-| `dbosctl app metrics <name>` | List an application's metrics (`--since`, default 24h) |
+| `dbosctl app executors <name>` | List an application's connected executors, and whether each serves the workflow archive |
+| `dbosctl app metrics <name>` | List an application's metrics (`--since`, default 24h; `--type` for one metric type) |
 | `dbosctl app register <name>` | Register an application into a workspace (`-w`/`--workspace`; required when the org has more than one; optionally `--private-mode`) |
 | `dbosctl app update <name>` | Update tuning settings (e.g. `--executor-timeout-secs`, `--private-mode`) |
 | `dbosctl app set-version <name> <version>` | Set the application's latest version |
@@ -148,12 +148,16 @@ Two ways to bypass the flow:
 | `dbosctl workspace create <name>` | Create an empty workspace |
 | `dbosctl workspace rename <name> <new-name>` | Rename a workspace; its applications stay in it |
 | `dbosctl workspace delete <name>` | Delete an empty workspace (move its applications out first; the org keeps at least one) |
-| `dbosctl workflow list` | List workflows, filterable (`--status`, `--name`, `--since 1h`, …); returns all matching by default, `--limit`/`--offset` to bound |
+| `dbosctl workflow list` | List workflows, filterable (`--status`, `--name`, `--since 1h`, `--object-name`, …); returns all matching by default, `--limit`/`--offset` to bound |
 | `dbosctl workflow get <id>` | Show a workflow's details (app-scoped, needs `--app`) |
 | `dbosctl workflow steps <id>` | List a workflow's steps |
 | `dbosctl workflow events <id>` | List a workflow's events |
-| `dbosctl workflow cancel\|resume\|delete <id>...` | Mutate one or more workflows (variadic; `-` reads IDs from stdin; `--children` on cancel/delete) |
+| `dbosctl workflow cancel\|resume\|delete <id>...` | Mutate one or more workflows (variadic; `-` reads IDs from stdin; `--children` on cancel/delete; `--queue-partition-key` on resume) |
+| `dbosctl workflow rewind <id>...` | Rewind finished workflows in place, keeping their IDs (`--from-step`, `--from-step-name`, `--from-last-step`, `--from-last-failure`) |
+| `dbosctl workflow update-attributes <id>...` | Set and remove attribute keys (`--set key=value`, value as JSON or else a string; `--remove key`) |
 | `dbosctl workflow fork <id>` | Fork a workflow into a new execution (prints the new ID; `--start-step`, `--new-id`) |
+| `dbosctl workflow archive list` | List archived workflows, newest completion first (`--limit`, default 100; `--completed-after`/`--completed-before`) |
+| `dbosctl workflow archive get\|steps\|events\|import <id> --completed-at <time>` | Read an archived workflow, or copy it back into the system database |
 | `dbosctl queue list \| get <name>` | Inspect queue definitions (app-scoped, needs `--app`) |
 | `dbosctl schedule list \| get <name>` | Inspect scheduled workflows |
 | `dbosctl schedule pause \| resume <name>` | Pause / resume a schedule |
@@ -351,7 +355,7 @@ can tell the two apart. So both are shown above the confirmation prompt and the
 answer decides them. `--force` skips that prompt and the two questions with it,
 including the query that asks the database whether the name is taken.
 
-Queues, schedules, versions, and in-flight workflows move in one transaction — a
+Queues, schedules, versions, durable object state, and in-flight workflows move in one transaction — a
 half-owned application would dequeue work whose version row it can no longer
 see. Terminal workflows and their steps are unbounded, so they move in batches
 of `--batch-size` keys, and an interrupted run resumes rather than starting

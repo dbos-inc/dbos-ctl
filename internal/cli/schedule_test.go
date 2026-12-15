@@ -135,3 +135,19 @@ func TestRunScheduleGetApplicationName(t *testing.T) {
 		}
 	})
 }
+
+func TestRunScheduleGetShowsQueueAndObject(t *testing.T) {
+	isolateConfig(t)
+	const body = `{"scheduleId":"s1","scheduleName":"tick","workflowName":"increment","cronExpression":"* * * * *","status":"ACTIVE","context":"{}","automaticBackfill":false,"queueName":"q","queuePartitionKey":"p","objectName":"Counter","objectId":"c-1"}`
+	srv, _ := appReadServer(t, "/v2/orgs/local/apps/myapp/schedules/tick", body)
+
+	cmd, out := workflowCmdAt(t, srv.URL)
+	if err := runScheduleGet(cmd, []string{"tick"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"queueName", "queuePartitionKey", "objectName", "Counter", "objectId", "c-1"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("schedule get detail missing %q:\n%s", want, out.String())
+		}
+	}
+}

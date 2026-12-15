@@ -108,6 +108,7 @@ func init() {
 	addRequestFlags(appExecutorsCmd, "profile", "url", "org", "output")
 	addRequestFlags(appMetricsCmd, "profile", "url", "org", "output")
 	appMetricsCmd.Flags().Duration("since", 24*time.Hour, "report the window ending now and starting this long ago")
+	appMetricsCmd.Flags().String("type", "", "only metrics of this type, e.g. workflow_count (default: every type)")
 
 	// app update patches the self-hosted tuning fields; only the flags you pass
 	// are changed.
@@ -345,7 +346,7 @@ func runAppMetrics(cmd *cobra.Command, args []string) error {
 	// --since (24h) ending now.
 	since, _ := cmd.Flags().GetDuration("since")
 	end := time.Now()
-	params := &api.ListMetricsParams{StartTime: end.Add(-since), EndTime: end}
+	params := &api.ListMetricsParams{StartTime: end.Add(-since), EndTime: end, MetricType: optString(cmd, "type")}
 
 	c, s, err := clientFor(cmd)
 	if err != nil {
@@ -476,6 +477,8 @@ func appExecutorColumns() []output.Column[api.Executor] {
 		{Header: "VERSION", Value: func(e api.Executor) string { return e.AppVersion }},
 		{Header: "LANGUAGE", Value: func(e api.Executor) string { return deref(e.Language) }},
 		{Header: "HOSTNAME", Value: func(e api.Executor) string { return deref(e.Hostname) }},
+		// Whether this executor can serve `workflow archive` reads.
+		{Header: "ARCHIVE", Value: func(e api.Executor) string { return strconv.FormatBool(e.WorkflowArchive) }},
 		{Header: "UPDATED", Value: func(e api.Executor) string { return fmtTime(e.UpdatedAt) }},
 	}
 }

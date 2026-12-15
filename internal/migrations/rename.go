@@ -33,6 +33,9 @@ type ApplicationRowCounts struct {
 	Queues    int64 `json:"queues"`
 	Schedules int64 `json:"schedules"`
 	Versions  int64 `json:"versions"`
+	// ObjectState counts durable_object_state rows (migration 138), keyed per
+	// object and key rather than per workflow.
+	ObjectState int64 `json:"object_state"`
 }
 
 // RenameInput describes a rename. At least one of OldName and
@@ -145,7 +148,8 @@ func RenameApplication(ctx context.Context, databaseURL string, in RenameInput, 
 	// Empty does accommodate it, and the difference is deliberate: emptying an
 	// old schema's rows is useful work, where renaming across one is a rename
 	// waiting to be redone after the migration finishes.
-	if err := checkOwnershipColumns(execCtx, conn, in.Schema); err != nil {
+	owned, err := checkOwnershipColumns(execCtx, conn, in.Schema)
+	if err != nil {
 		return counts, err
 	}
 
@@ -173,7 +177,7 @@ func RenameApplication(ctx context.Context, databaseURL string, in RenameInput, 
 	// Held aside rather than accumulated into counts: until the commit below
 	// these describe a transaction that may still roll back, and returning them
 	// alongside an error would report rows that never moved.
-	var queues, schedules, versions int64
+	var queues, schedules, versions, objectState int64
 	if queues, err = move("queues"); err != nil {
 		return ApplicationRowCounts{}, err
 	}
@@ -182,6 +186,20 @@ func RenameApplication(ctx context.Context, databaseURL string, in RenameInput, 
 	}
 	if versions, err = move("application_versions"); err != nil {
 		return ApplicationRowCounts{}, err
+	}
+	// Durable object state moves with the application that owns it, or the
+	// renamed application would find its objects empty. Only by name, as the
+	// SDKs do it: every application that writes object state has a name, so
+	// there are no unclaimed rows to adopt. A schema older than migration 138
+	// has no such table, and nothing to move.
+	if _, ok := owned["durable_object_state"]; ok && in.OldName != "" {
+		q := fmt.Sprintf("UPDATE %s SET application_name = $1 WHERE application_name = $2",
+			pgx.Identifier{in.Schema, "durable_object_state"}.Sanitize())
+		tag, err := tx.Exec(execCtx, q, in.NewName, in.OldName)
+		if err != nil {
+			return ApplicationRowCounts{}, fmt.Errorf("failed to re-own durable_object_state rows: %w", err)
+		}
+		objectState = tag.RowsAffected()
 	}
 
 	// In-flight workflows are bounded by how much the application is running,
@@ -202,9 +220,10 @@ func RenameApplication(ctx context.Context, databaseURL string, in RenameInput, 
 	}
 	// Committed, so these are now facts rather than intentions.
 	counts.Queues, counts.Schedules, counts.Versions = queues, schedules, versions
+	counts.ObjectState = objectState
 	counts.Workflows = inFlight
-	logf(progress, "Re-owned %d queue(s), %d schedule(s), %d version(s), %d in-flight workflow(s)",
-		counts.Queues, counts.Schedules, counts.Versions, inFlight)
+	logf(progress, "Re-owned %d queue(s), %d schedule(s), %d version(s), %d object state row(s), %d in-flight workflow(s)",
+		counts.Queues, counts.Schedules, counts.Versions, counts.ObjectState, inFlight)
 
 	// Terminal workflows and their steps are unbounded — a year of history is
 	// however many rows it is — so they move in their own transactions.
@@ -225,28 +244,33 @@ func RenameApplication(ctx context.Context, databaseURL string, in RenameInput, 
 }
 
 // checkOwnershipColumns refuses a schema that does not carry application_name on
-// every table a rename re-owns.
+// every table migrations 100-104 gave it, and otherwise returns the tables that
+// do carry it. durable_object_state is not required: a schema older than
+// migration 138 simply has no object state to move.
 //
 // The two ways to fall short read very differently to whoever hits them, so they
 // are reported separately: a schema with none of the columns is simply older
 // than the feature, while a schema with some of them is a migration that stopped
 // half way and wants finishing.
-func checkOwnershipColumns(ctx context.Context, conn *pgx.Conn, schema string) error {
+func checkOwnershipColumns(ctx context.Context, conn *pgx.Conn, schema string) (map[string]struct{}, error) {
 	owned, err := applicationNameTables(ctx, conn, schema)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return ownershipColumnError(schema, owned)
+	if err := ownershipColumnError(schema, owned); err != nil {
+		return nil, err
+	}
+	return owned, nil
 }
 
 // ownershipColumnError reports what is wrong with a schema's application_name
 // coverage, or nil if nothing is. Split from the query above so the three
 // outcomes can be tested without a database.
 func ownershipColumnError(schema string, owned map[string]struct{}) error {
-	// applicationOwnedTables' order, so the message reads the same way every
+	// ownershipColumnTables' order, so the message reads the same way every
 	// time rather than a map's.
 	var missing []string
-	for _, table := range applicationOwnedTables {
+	for _, table := range ownershipColumnTables {
 		if _, ok := owned[table]; !ok {
 			missing = append(missing, table)
 		}
@@ -254,7 +278,7 @@ func ownershipColumnError(schema string, owned map[string]struct{}) error {
 	switch len(missing) {
 	case 0:
 		return nil
-	case len(applicationOwnedTables):
+	case len(ownershipColumnTables):
 		return fmt.Errorf("schema %s has no application_name columns: it predates migration %d, so it records no application ownership to re-own",
 			schema, SharedMigrationBase)
 	default:
@@ -368,6 +392,7 @@ var applicationNameProbeOrder = []string{
 	"application_versions",
 	"queues",
 	"workflow_schedules",
+	"durable_object_state",
 	"workflow_status",
 	"operation_outputs",
 }

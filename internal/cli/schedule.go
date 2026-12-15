@@ -226,6 +226,10 @@ func scheduleFields() []output.Field[api.Schedule] {
 		{Label: "cronTimezone", Value: func(s api.Schedule) string { return deref(s.CronTimezone) }},
 		{Label: "workflowName", Value: func(s api.Schedule) string { return s.WorkflowName }},
 		{Label: "workflowClass", Value: func(s api.Schedule) string { return deref(s.WorkflowClass) }},
+		{Label: "objectName", Value: func(s api.Schedule) string { return deref(s.ObjectName) }},
+		{Label: "objectId", Value: func(s api.Schedule) string { return deref(s.ObjectId) }},
+		{Label: "queueName", Value: func(s api.Schedule) string { return deref(s.QueueName) }},
+		{Label: "queuePartitionKey", Value: func(s api.Schedule) string { return deref(s.QueuePartitionKey) }},
 		{Label: "automaticBackfill", Value: func(s api.Schedule) string { return strconv.FormatBool(s.AutomaticBackfill) }},
 		{Label: "lastFiredAt", Value: func(s api.Schedule) string { return fmtTimePtr(s.LastFiredAt) }},
 	}
